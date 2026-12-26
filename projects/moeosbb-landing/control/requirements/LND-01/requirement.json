@@ -1,0 +1,15 @@
+{
+  "id": "LND-01",
+  "title": "Блок «Часті запитання» на головній сторінці",
+  "risk": "ui-block",
+  "criteria": {
+    "LND-01.1": { "checks": ["public/component-wiring"] },
+    "LND-01.2": { "checks": ["public/content-exact"] },
+    "LND-01.3": { "checks": ["public/accordion-markup"] },
+    "LND-01.4": { "checks": ["public/accordion-click", "holdout/accordion-single-open"] },
+    "LND-01.5": { "checks": ["holdout/accordion-keyboard"] },
+    "LND-01.6": { "checks": ["public/no-overflow", "holdout/no-overflow-expanded"] },
+    "LND-01.7": { "checks": ["public/design-tokens"] },
+    "LND-01.8": { "checks": ["public/build", "public/patch-scope"] }
+  }
+}

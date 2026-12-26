@@ -2,12 +2,13 @@
 // Контролер фабрики. Єдиний, хто змінює статус запуску, і робить це
 // лише за кодом виходу gate та наявністю його звіту.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openStore } from "./store.mjs";
 import { buildDashboard } from "./dashboard.mjs";
+import { approvalPath, requirementHash } from "./requirement.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -15,6 +16,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // зупиняє запуск зі статусом NOT_EARNED: приймання не заслужене.
 const GATES = {
   preflight: "gates/preflight.mjs",
+  spec: "gates/spec.mjs",
 };
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
@@ -29,6 +31,7 @@ function loadProject(name) {
     ...project,
     dir,
     storeDir: join(dir, "store"),
+    controlDir: join(dir, "control"),
     target: process.env.FACTORY_TARGET ?? resolve(ROOT, project.target),
     pipeline: readJson(join(dir, "control", "pipeline.json")),
   };
@@ -39,7 +42,7 @@ function newRunId() {
   return `r-${stamp}-${randomBytes(2).toString("hex")}`;
 }
 
-function runGate(project, gate, reportPath) {
+function runGate(project, task, gate, reportPath) {
   const started = Date.now();
   const result = spawnSync(process.execPath, [join(ROOT, "engine", GATES[gate])], {
     encoding: "utf8",
@@ -48,6 +51,8 @@ function runGate(project, gate, reportPath) {
       FACTORY_TARGET: project.target,
       FACTORY_BASE_REF: project.baseRef,
       FACTORY_REPORT: reportPath,
+      FACTORY_CONTROL: project.controlDir,
+      FACTORY_TASK: task,
     },
   });
   let report = null;
@@ -73,6 +78,7 @@ function run(projectName, task) {
 
   let status = "RECEIVED";
   let sha;
+  let reqHash;
   log({ stage: "intake", event: "run.started", status });
 
   for (const gate of project.pipeline.gates) {
@@ -89,11 +95,19 @@ function run(projectName, task) {
     }
     const { exitCode, report, durationMs } = runGate(
       project,
+      task,
       gate,
       join(runDir, `${gate}.json`),
     );
     sha = report?.sha ?? sha;
-    const base = { stage: gate, sha, exit_code: exitCode, duration_ms: durationMs };
+    reqHash = report?.req_hash ?? reqHash;
+    const base = {
+      stage: gate,
+      sha,
+      req_hash: reqHash,
+      exit_code: exitCode,
+      duration_ms: durationMs,
+    };
 
     if (exitCode === 0 && report) {
       status = `${gate.toUpperCase()}_PASSED`;
@@ -115,12 +129,35 @@ function run(projectName, task) {
 
   const allPassed = status === `${project.pipeline.gates.at(-1).toUpperCase()}_PASSED`;
   if (allPassed) status = "ACCEPTED";
-  log({ stage: "verdict", event: "run.finished", status, sha });
+  log({ stage: "verdict", event: "run.finished", status, sha, req_hash: reqHash });
 
   const dashboard = buildDashboard(ROOT, project.name, store);
   console.log(`${runId}  ${status}`);
   console.log(`панель: ${dashboard}`);
   process.exitCode = status === "ACCEPTED" ? 0 : 1;
+}
+
+// Погодження вимоги людиною. Підпис прив'язаний до хешу версії:
+// після будь-якої правки вимоги його треба поставити знову.
+function approve(projectName, task, by) {
+  const project = loadProject(projectName);
+  const reqHash = requirementHash(project.controlDir, task);
+  if (!reqHash) throw new Error(`Вимоги ${task} немає`);
+  const approval = { task, req_hash: reqHash, approved_by: by, approved_at: new Date().toISOString() };
+  const file = approvalPath(project.controlDir, task);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(approval, null, 2) + "\n");
+  const store = openStore(project.storeDir);
+  store.append({
+    task,
+    role: "human",
+    actor: by,
+    stage: "approval",
+    event: "requirement.approved",
+    req_hash: reqHash,
+  });
+  buildDashboard(ROOT, project.name, store);
+  console.log(`${task} погоджено: ${by}, версія ${reqHash.slice(0, 12)}`);
 }
 
 function status(projectName) {
@@ -129,7 +166,7 @@ function status(projectName) {
   const chain = store.verify();
   const last = new Map();
   for (const event of store.read()) {
-    if (event.status) last.set(event.run_id, event);
+    if (event.run_id && event.status) last.set(event.run_id, event);
   }
   for (const [runId, event] of last) {
     console.log(`${runId}  ${event.status.padEnd(18)} ${event.task ?? ""}`);
@@ -155,13 +192,16 @@ const flag = (name) => {
 
 try {
   if (command === "run" && projectName && flag("task")) run(projectName, flag("task"));
-  else if (command === "status" && projectName) status(projectName);
+  else if (command === "approve" && projectName && flag("task") && flag("by")) {
+    approve(projectName, flag("task"), flag("by"));
+  } else if (command === "status" && projectName) status(projectName);
   else if (command === "dashboard" && projectName) dashboard(projectName);
   else {
     console.log(
       [
         "Використання:",
         "  node engine/factory.mjs run <project> --task <ID>",
+        "  node engine/factory.mjs approve <project> --task <ID> --by <імʼя>",
         "  node engine/factory.mjs status <project>",
         "  node engine/factory.mjs dashboard <project>",
       ].join("\n"),

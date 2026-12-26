@@ -1,0 +1,62 @@
+{
+  "gate": "spec",
+  "task": "LND-01",
+  "verdict": "FAIL",
+  "req_hash": "59fc860dfd645584d5ad9a04aef7d6af7324132276e3a35b078d94c7cdb1c04e",
+  "criteria": 8,
+  "failures": [
+    {
+      "id": "check",
+      "message": "LND-01.1: перевірки public/component-wiring не існує"
+    },
+    {
+      "id": "check",
+      "message": "LND-01.2: перевірки public/content-exact не існує"
+    },
+    {
+      "id": "check",
+      "message": "LND-01.3: перевірки public/accordion-markup не існує"
+    },
+    {
+      "id": "check",
+      "message": "LND-01.4: перевірки public/accordion-click не існує"
+    },
+    {
+      "id": "check",
+      "message": "LND-01.4: перевірки holdout/accordion-single-open не існує"
+    },
+    {
+      "id": "check",
+      "message": "LND-01.5: перевірки holdout/accordion-keyboard не існує"
+    },
+    {
+      "id": "check",
+      "message": "LND-01.6: перевірки public/no-overflow не існує"
+    },
+    {
+      "id": "check",
+      "message": "LND-01.6: перевірки holdout/no-overflow-expanded не існує"
+    },
+    {
+      "id": "check",
+      "message": "LND-01.7: перевірки public/design-tokens не існує"
+    },
+    {
+      "id": "check",
+      "message": "LND-01.8: перевірки public/build не існує"
+    },
+    {
+      "id": "check",
+      "message": "LND-01.8: перевірки public/patch-scope не існує"
+    },
+    {
+      "id": "content",
+      "message": "незавершених відповідей у content.json: 4"
+    },
+    {
+      "id": "approval",
+      "message": "вимогу ніхто не погодив"
+    }
+  ],
+  "reason": "LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/accordion-keyboard не існує; LND-01.6: перевірки public/no-overflow не існує; LND-01.6: перевірки holdout/no-overflow-expanded не існує; LND-01.7: перевірки public/design-tokens не існує; LND-01.8: перевірки public/build не існує; LND-01.8: перевірки public/patch-scope не існує; незавершених відповідей у content.json: 4; вимогу ніхто не погодив"
+}

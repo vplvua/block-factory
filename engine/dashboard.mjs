@@ -77,6 +77,10 @@ const TEMPLATE = `<!doctype html>
     <h2>Запуски</h2>
     <div id="runs"></div>
   </section>
+  <section class="card">
+    <h2>Рішення людини</h2>
+    <div id="decisions" class="scroll"></div>
+  </section>
 </main>
 <script id="data" type="application/json">__DATA__</script>
 <script>
@@ -103,7 +107,9 @@ const TEMPLATE = `<!doctype html>
   );
 
   const runs = new Map();
+  const decisions = [];
   for (const event of data.events) {
+    if (!event.run_id) { decisions.push(event); continue; }
     if (!runs.has(event.run_id)) {
       runs.set(event.run_id, { id: event.run_id, task: event.task, events: [], cost: 0, status: "?" });
     }
@@ -132,7 +138,27 @@ const TEMPLATE = `<!doctype html>
     document.getElementById("tiles").append(tile);
   }
 
-  const columns = ["#", "Час", "Роль", "Етап", "Подія", "Статус", "Код", "мс", "$", "SHA", "Примітка", "Хеш"];
+  const decisionsNode = document.getElementById("decisions");
+  if (!decisions.length) decisionsNode.append(el("p", "Рішень ще немає.", "muted"));
+  else {
+    const table = el("table");
+    const head = el("tr");
+    ["#", "Час", "Хто", "Задача", "Подія", "Версія вимоги", "Хеш"].forEach((name) => head.append(el("th", name)));
+    table.append(head);
+    for (const event of decisions) {
+      const row = el("tr");
+      [event.seq, time(event.ts), event.actor || event.role, event.task || "", event.event]
+        .forEach((value) => row.append(el("td", String(value))));
+      row.append(
+        el("td", event.req_hash ? event.req_hash.slice(0, 12) : "", "mono"),
+        el("td", event.hash.slice(0, 10), "mono"),
+      );
+      table.append(row);
+    }
+    decisionsNode.append(table);
+  }
+
+  const columns = ["#", "Час", "Роль", "Етап", "Подія", "Статус", "Код", "мс", "$", "SHA", "Вимога", "Примітка", "Хеш"];
   const runsNode = document.getElementById("runs");
   if (!list.length) runsNode.append(el("p", "Запусків ще немає.", "muted"));
   list.forEach((run, index) => {
@@ -160,6 +186,7 @@ const TEMPLATE = `<!doctype html>
       ].forEach((value) => row.append(el("td", value === undefined ? "" : String(value))));
       row.append(
         el("td", event.sha ? event.sha.slice(0, 10) : "", "mono"),
+        el("td", event.req_hash ? event.req_hash.slice(0, 10) : "", "mono"),
         el("td", event.note || "", "note"),
         el("td", event.hash.slice(0, 10), "mono"),
       );

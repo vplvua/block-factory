@@ -19,8 +19,10 @@ const ALLOWED = new Set([
   "cost_usd",
   "model",
   "note",
+  "req_hash",
+  "actor",
 ]);
-const REQUIRED = ["run_id", "role", "stage", "event"];
+const REQUIRED = ["role", "stage", "event"];
 const NOTE_LIMIT = 300;
 const GENESIS = "0".repeat(64);
 
