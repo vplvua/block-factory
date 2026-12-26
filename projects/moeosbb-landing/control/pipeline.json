@@ -1,0 +1,3 @@
+{
+  "gates": ["preflight", "spec", "public", "review", "holdout"]
+}

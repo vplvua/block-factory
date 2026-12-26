@@ -1,0 +1,14 @@
+{
+  "name": "block-factory",
+  "version": "0.1.0",
+  "description": "Фабрика блоків лендингу: контролер, сховище доказів і панель",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "factory": "node engine/factory.mjs"
+  },
+  "license": "MIT"
+}

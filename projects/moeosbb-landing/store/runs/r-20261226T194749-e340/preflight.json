@@ -1,0 +1,12 @@
+{
+  "gate": "preflight",
+  "verdict": "PASS",
+  "sha": "b884f94e1067206aa289fffb6c9a3fba3fd566a3",
+  "checks": [
+    {
+      "id": "clean-tree",
+      "pass": true
+    }
+  ],
+  "reason": null
+}

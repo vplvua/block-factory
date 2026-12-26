@@ -1,0 +1,5 @@
+{
+  "name": "moeosbb-landing",
+  "target": "../../MoeOSBB/moeosbb-landing",
+  "baseRef": "main"
+}
