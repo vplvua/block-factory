@@ -22,10 +22,23 @@ const ALLOWED = new Set([
   "req_hash",
   "actor",
   "op",
-  "attempt", "rules_hash",
+  "attempt",
+  "rules_hash",
+  "evidence",
 ]);
 const REQUIRED = ["role", "stage", "event"];
 const NOTE_LIMIT = 300;
+// Те, що схоже на ключ або токен, у журнал не потрапляє навіть випадково.
+const SECRETS = [
+  /sk-[A-Za-z0-9_-]{16,}/g,
+  /gh[pousr]_[A-Za-z0-9]{20,}/g,
+  /(Bearer|Basic)\s+[A-Za-z0-9._~+\/=-]{16,}/gi,
+  /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g,
+  /AKIA[0-9A-Z]{16}/g,
+  /((?:password|passwd|secret|token|api[_-]?key)\s*[=:]\s*)\S+/gi,
+];
+export const redact = (text) =>
+  SECRETS.reduce((value, pattern) => value.replace(pattern, (match, prefix) => (typeof prefix === "string" && match.startsWith(prefix) && !/^(Bearer|Basic)$/i.test(prefix) ? prefix : "") + "[ПРИХОВАНО]"), String(text));
 const GENESIS = "0".repeat(64);
 
 const digest = (record) =>
@@ -73,7 +86,8 @@ export function openStore(storeDir) {
       ...fields,
       prev: state.head,
     };
-    if (record.note) record.note = String(record.note).slice(0, NOTE_LIMIT);
+    if (record.note) record.note = redact(record.note).slice(0, NOTE_LIMIT);
+    if (record.actor) record.actor = redact(record.actor).slice(0, 80);
     const event = { ...record, hash: digest(record) };
     appendFileSync(file, JSON.stringify(event) + "\n");
     return event;

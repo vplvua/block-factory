@@ -5,9 +5,21 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listRequirements } from "./requirement.mjs";
+import { readEvidence } from "./evidence.mjs";
 
-export function renderDashboard(project, store, live = null) {
+// evidenceBase: звідки браузер бере звіти й знімки. Статична панель
+// посилається на файли поруч у репозиторії, сервер віддає їх сам.
+export function renderDashboard(project, store, live = null, evidenceBase = `../projects/${project.name}/store/runs/`) {
+  const evidence = {};
+  for (const event of store.read()) {
+    if (!event.run_id) continue;
+    if (!evidence[event.run_id] || event.evidence) {
+      evidence[event.run_id] = readEvidence(join(project.storeDir, "runs", event.run_id), event.evidence);
+    }
+  }
   const data = {
+    evidence,
+    evidenceBase,
     project: project.name,
     builtAt: new Date().toISOString(),
     chain: store.verify(),
@@ -57,6 +69,11 @@ const TEMPLATE = `<!doctype html>
   .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .tile, .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
   .tile { padding: 14px 16px; }
+  .evidence { padding: 4px 14px 14px; border-top: 1px dashed var(--line); }
+  .evidence ul { margin: 0; padding-left: 18px; }
+  .shots { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  .shots a { display: grid; gap: 4px; text-decoration: none; }
+  .shots img { max-height: 260px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
   .tile b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
   .card { padding: 16px; min-width: 0; }
   .chain { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
@@ -72,7 +89,7 @@ const TEMPLATE = `<!doctype html>
   table { border-collapse: collapse; width: 100%; margin-bottom: 12px; }
   th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th { color: var(--muted); font-weight: 500; font-size: 12px; }
-  td.note { white-space: normal; min-width: 220px; }
+  td.note { white-space: pre-line; min-width: 220px; }
   pre { white-space: pre-wrap; margin: 0; font: inherit; }
   input, textarea, button { font: inherit; color: inherit; }
   input, textarea { width: 100%; padding: 8px 10px; background: var(--bg);
@@ -156,6 +173,11 @@ const TEMPLATE = `<!doctype html>
   const count = (status) => list.filter((run) => run.status === status).length;
   const total = list.reduce((sum, run) => sum + run.cost, 0) + decisions.reduce((sum, event) => sum + (event.cost_usd || 0), 0);
   const accepted = count("ACCEPTED");
+  // Ціна прийнятої зміни: усі витрати (разом із відхиленими спробами й
+  // перевірками фабрики), поділені на кількість різних прийнятих комітів.
+  const acceptedShas = new Set(
+    data.events.filter((event) => event.event === "run.finished" && event.status === "ACCEPTED").map((event) => event.sha),
+  );
 
   const tiles = [
     ["Запусків", list.length],
@@ -166,8 +188,16 @@ const TEMPLATE = `<!doctype html>
     ["Чекають людину", count("AWAITING_HUMAN")],
     ["Платних викликів", data.events.filter(isCall).length],
     ["Витрати разом", money(total)],
-    ["Ціна прийнятої зміни", accepted ? money(total / accepted) : "не визначено"],
+    ["Прийнятих змін (різних SHA)", acceptedShas.size],
+    ["Ціна прийнятої зміни", acceptedShas.size ? money(total / acceptedShas.size) : "не визначено"],
   ];
+  const byRole = {};
+  for (const event of data.events) {
+    if (event.cost_usd === undefined) continue;
+    const key = event.stage === "probe" ? "probe" : event.role;
+    byRole[key] = (byRole[key] || 0) + event.cost_usd;
+  }
+  for (const [role, cost] of Object.entries(byRole)) tiles.push(["Витрати: " + role, money(cost)]);
   for (const [label, value] of tiles) {
     const tile = el("div", null, "tile");
     tile.append(el("span", label, "muted"), el("b", String(value)));
@@ -333,6 +363,80 @@ const TEMPLATE = `<!doctype html>
     decisionsNode.append(table);
   }
 
+  // ---- Докази запуску ----
+  function evidenceBlock(run) {
+    const box = el("div", null, "evidence");
+    const ev = data.evidence[run.id];
+    box.append(el("h3", "Докази"));
+    if (!ev || (!ev.gates.length && !ev.images.length)) {
+      box.append(el("p", "Файлів доказів немає.", "muted"));
+      return box;
+    }
+    const base = data.evidenceBase + run.id + "/";
+    const link = (name, text) => {
+      const a = el("a", text || name);
+      a.href = base + name;
+      a.target = "_blank";
+      return a;
+    };
+    const seal = el("p");
+    if (!ev.manifest) seal.append(el("span", "Маніфесту немає: запуск завершився до появи маніфестів доказів.", "muted"));
+    else if (ev.ok) {
+      seal.append(el("span", "Маніфест цілий", "badge ACCEPTED"), el("span", " хеш у журналі " + ev.hash.slice(0, 16) + " · ", "mono muted"), link("evidence.json"));
+    } else {
+      seal.append(el("span", "Докази не збігаються з журналом", "badge REJECTED"), el("span", " " + ev.problems.join("; ")));
+    }
+    box.append(seal);
+    const table = el("table");
+    const head = el("tr");
+    ["Gate", "Вердикт", "Пройдено", "Набір перевірок", "Що не пройдено", "Звіт"].forEach((name) => head.append(el("th", name)));
+    table.append(head);
+    for (const gate of ev.gates) {
+      const row = el("tr");
+      const failed = gate.checks.filter((check) => !check.pass).map((check) => check.id + ": " + (check.message || "клас " + check.class));
+      const details = [...failed, ...gate.violations, ...gate.failures.map((f) => (typeof f === "string" ? f : JSON.stringify(f)))];
+      const verdictCell = el("td");
+      verdictCell.append(el("span", gate.verdict || "?", "badge " + (gate.verdict === "PASS" ? "ACCEPTED" : gate.verdict === "FAIL" ? "REJECTED" : "other")));
+      const reportCell = el("td");
+      reportCell.append(link(gate.file));
+      row.append(
+        el("td", gate.gate),
+        verdictCell,
+        el("td", gate.total === undefined ? "" : gate.passed + " / " + gate.total),
+        el("td", gate.checks_hash ? gate.checks_hash.slice(0, 10) : "", "mono"),
+        el("td", details.join("\\n") || (gate.verdict === "PASS" ? "" : gate.reason || ""), "note"),
+        reportCell,
+      );
+      table.append(row);
+    }
+    const scroll = el("div", null, "scroll");
+    scroll.append(table);
+    box.append(scroll);
+    if (ev.findings.length) {
+      box.append(el("h3", "Зауваження рецензента"));
+      const list = el("ul");
+      for (const finding of ev.findings) {
+        list.append(el("li", "[" + (finding.severity || "?") + "] " + (finding.criterion || "") + " " + (finding.problem || "") + (finding.evidence ? " · " + finding.evidence : "")));
+      }
+      box.append(list);
+    }
+    if (ev.images.length) {
+      box.append(el("h3", "Знімки блоку"));
+      const shots = el("div", null, "shots");
+      for (const name of ev.images) {
+        const a = link(name, "");
+        const img = el("img");
+        img.src = base + name;
+        img.alt = name;
+        img.loading = "lazy";
+        a.append(img, el("span", name, "mono muted"));
+        shots.append(a);
+      }
+      box.append(shots);
+    }
+    return box;
+  }
+
   // ---- Запуски ----
   const columns = ["#", "Час", "Роль", "Етап", "Спроба", "Подія", "Статус", "Код", "мс", "$", "Модель", "SHA", "Вимога", "Примітка", "Хеш"];
   const runsNode = document.getElementById("runs");
@@ -370,7 +474,7 @@ const TEMPLATE = `<!doctype html>
     }
     const scroll = el("div", null, "scroll");
     scroll.append(table);
-    details.append(summary, scroll);
+    details.append(summary, scroll, evidenceBlock(run));
     runsNode.append(details);
   });
 </script>

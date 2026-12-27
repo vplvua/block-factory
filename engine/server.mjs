@@ -5,6 +5,8 @@
 // читання і без токена, тому інший локальний процес (зокрема агент)
 // не може погодити вимогу сам собі.
 import { createServer } from "node:http";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { buildDashboard, renderDashboard } from "./dashboard.mjs";
@@ -77,7 +79,19 @@ export function serve(root, project, store, port) {
 
       if (request.method === "GET" && pathname === "/") {
         const live = hasSession(request) ? { token, defaultBy } : null;
-        return send(response, 200, renderDashboard(project, store, live), "text/html; charset=utf-8");
+        return send(response, 200, renderDashboard(project, store, live, "/evidence/"), "text/html; charset=utf-8");
+      }
+
+      // Звіти й знімки запусків: лише читання, лише json і png з теки runs.
+      const file = pathname.match(/^\/evidence\/(r-[A-Za-z0-9-]+)\/([A-Za-z0-9._-]+\.(json|png))$/);
+      if (request.method === "GET" && file && !file[2].includes("..")) {
+        const path = join(project.storeDir, "runs", file[1], file[2]);
+        if (!existsSync(path)) return send(response, 404, { error: "не знайдено" });
+        response.writeHead(200, {
+          "content-type": file[3] === "png" ? "image/png" : "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        return response.end(readFileSync(path));
       }
 
       const match = pathname.match(/^\/api\/requirements\/([A-Za-z0-9-]+)\/(save|approve)$/);

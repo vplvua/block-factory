@@ -14,6 +14,7 @@ import { approveRequirement, requirementDir, requirementHash } from "./requireme
 import { callAgent } from "./executor.mjs";
 import { serve } from "./server.mjs";
 import { rulesHash } from "./rules.mjs";
+import { readEvidence, writeEvidence } from "./evidence.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -95,6 +96,27 @@ function execute(project, store, runId, task, candidateRef = null) {
       fields = { stage: "verdict", note: "правила фабрики змінились під час запуску: вердикт не видано" };
     }
     const paused = status === "AWAITING_HUMAN";
+    // Маніфест доказів складається до вердикту, а його хеш іде в журнал.
+    if (!paused) {
+      const calls = store
+        .read()
+        .filter((event) => event.run_id === runId && event.cost_usd !== undefined)
+        .map((event) => ({ role: event.role, model: event.model, cost_usd: event.cost_usd, seq: event.seq }));
+      fields = {
+        ...fields,
+        evidence: writeEvidence(runDir, {
+          run_id: runId,
+          task,
+          status,
+          sha: state.sha ?? null,
+          req_hash: state.reqHash ?? null,
+          rules_hash: rules,
+          candidate: external ? "наданий людиною" : "створений виконавцем",
+          cost_usd: calls.reduce((sum, call) => sum + call.cost_usd, 0),
+          calls,
+        }),
+      };
+    }
     log({
       role: "controller",
       stage: "verdict",
@@ -609,6 +631,40 @@ function probe(projectName) {
   process.exitCode = status === "PROBE_PASSED" ? 0 : status === "PROBE_FAILED" ? 1 : 2;
 }
 
+// Звірка всього ланцюжка: журнал, докази кожного запуску, панель.
+function verify(projectName) {
+  const project = loadProject(projectName);
+  const store = openStore(project.storeDir);
+  const chain = store.verify();
+  const problems = [];
+  if (!chain.ok) problems.push(`журнал пошкоджено на записі ${chain.brokenAt}`);
+  let checked = 0;
+  let legacy = 0;
+  for (const event of store.read()) {
+    if (event.event !== "run.finished") continue;
+    if (!event.evidence) {
+      legacy += 1;
+      continue;
+    }
+    checked += 1;
+    const evidence = readEvidence(join(project.storeDir, "runs", event.run_id), event.evidence);
+    if (!evidence.manifest) problems.push(`${event.run_id}: немає evidence.json`);
+    for (const problem of evidence.problems) problems.push(`${event.run_id}: ${problem}`);
+  }
+  const dashboardFile = join(ROOT, "dashboard", `${project.name}.html`);
+  const html = existsSync(dashboardFile) ? readFileSync(dashboardFile, "utf8") : "";
+  const shown = html.match(/"chain":\{"ok":(true|false),"count":(\d+),"brokenAt":[^,]+,"head":"([0-9a-f]+)"/);
+  if (!shown) problems.push("панель не зібрана або не містить стану журналу");
+  else if (shown[3] !== chain.head || Number(shown[2]) !== chain.count) {
+    problems.push(`панель зібрана з іншого стану журналу (${shown[2]} подій), а в журналі ${chain.count}`);
+  }
+  console.log(`журнал: ${chain.count} подій, голова ${chain.head.slice(0, 12)}`);
+  console.log(`докази: звірено запусків ${checked}, без маніфесту (старі) ${legacy}`);
+  for (const problem of problems) console.log(`ПРОБЛЕМА: ${problem}`);
+  console.log(problems.length ? "ЗВІРКА НЕ ПРОЙДЕНА" : "звірка пройдена: журнал, докази й панель узгоджені");
+  process.exitCode = problems.length ? 1 : 0;
+}
+
 function status(projectName) {
   const project = loadProject(projectName);
   const store = openStore(project.storeDir);
@@ -651,6 +707,7 @@ try {
     const project = loadProject(projectName);
     serve(ROOT, project, openStore(project.storeDir), Number(flag("port") ?? 4173));
   } else if (command === "status" && projectName) status(projectName);
+  else if (command === "verify" && projectName) verify(projectName);
   else if (command === "dashboard" && projectName) dashboard(projectName);
   else {
     console.log(
@@ -663,6 +720,7 @@ try {
         "  node engine/factory.mjs probe <project>",
         "  node engine/factory.mjs serve <project> [--port 4173]",
         "  node engine/factory.mjs status <project>",
+        "  node engine/factory.mjs verify <project>",
         "  node engine/factory.mjs dashboard <project>",
       ].join("\n"),
     );
