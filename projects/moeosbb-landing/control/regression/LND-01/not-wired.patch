@@ -1,0 +1,13 @@
+diff --git a/src/scripts/main.js b/src/scripts/main.js
+index f767a6c..7903166 100644
+--- a/src/scripts/main.js
++++ b/src/scripts/main.js
+@@ -10,7 +10,7 @@ document.addEventListener("DOMContentLoaded", async () => {
+   try {
+     await loadSprite();
+ 
+-    await Promise.all([initHeader(), initFooter(), initHome(), initFaq()]);
++    await Promise.all([initHeader(), initFooter(), initHome(), Promise.resolve()]);
+     initAnimations();
+   } catch (error) {
+     console.error("Error initializing components:", error);

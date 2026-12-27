@@ -1,0 +1,11 @@
+{
+  "gate": "boundary",
+  "sha": "9f8d85ee79f1e1878f03487d481d9a23d9c42775",
+  "base": "b884f94e1067206aa289fffb6c9a3fba3fd566a3",
+  "verdict": "PASS",
+  "fatal": false,
+  "agent_call_checked": false,
+  "changed_files": 6,
+  "violations": [],
+  "reason": null
+}

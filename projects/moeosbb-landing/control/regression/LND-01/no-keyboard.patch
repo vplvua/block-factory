@@ -1,0 +1,13 @@
+diff --git a/src/components/faq/faq.html b/src/components/faq/faq.html
+index 5899bbb..db4c49f 100644
+--- a/src/components/faq/faq.html
++++ b/src/components/faq/faq.html
+@@ -12,7 +12,7 @@
+       </div>
+       <div class="faq-item">
+         <h3 class="faq-heading">
+-          <button type="button" class="faq-question" id="faq-question-2" aria-expanded="false" aria-controls="faq-answer-2">Чи можна внести історичні дані за попередні періоди?</button>
++          <button type="button" class="faq-question" id="faq-question-2" tabindex="-1" aria-expanded="false" aria-controls="faq-answer-2">Чи можна внести історичні дані за попередні періоди?</button>
+         </h3>
+         <div class="faq-answer" id="faq-answer-2" role="region" aria-labelledby="faq-question-2" hidden>
+           <p>Так, можна почати облік з будь-якого періоду, це не впливає на ціну і не потребує додаткової оплати.</p>

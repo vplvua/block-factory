@@ -1,0 +1,276 @@
+{
+  "id": "g-20261227T161718-01cd",
+  "task": "LND-01",
+  "status": "REGRESSION_PASSED",
+  "rules_hash": "368045a98957fe7648aef599ab24ef5692758081b4650a1fe04b5146d4b5fdd5",
+  "golden": {
+    "sha": "fc9c5812617e0441e2576f55003a2c00fe8a989c",
+    "failed": [],
+    "broken": null
+  },
+  "cases": [
+    {
+      "id": "multi-open",
+      "expect": [
+        "holdout/accordion-single-open"
+      ],
+      "origin": "відомий дефект для ДЗ: запуск r-20261227T091149-8b4a",
+      "what": "відповіді не згортають одна одну",
+      "sha": "ffcc9bb142c0f292d6f04bdfb820b37fa6f660c8",
+      "failed": [
+        "holdout/accordion-single-open"
+      ],
+      "broken": null,
+      "caught": true
+    },
+    {
+      "id": "hex-color",
+      "expect": [
+        "public/design-tokens"
+      ],
+      "origin": "мутація",
+      "what": "колір задано hex-значенням замість токена",
+      "sha": "17a3d2031d7a4a7db2808a2dae6a13ca699870d0",
+      "failed": [
+        "public/design-tokens"
+      ],
+      "broken": null,
+      "caught": true
+    },
+    {
+      "id": "text-typo",
+      "expect": [
+        "public/content-exact"
+      ],
+      "origin": "реальна розбіжність тексту після правки вимоги 27.12",
+      "what": "текст відповіді відрізняється від content.json",
+      "sha": "2d82c997ebaf8ed1c00a2e44e4340a3cdfaafe3d",
+      "failed": [
+        "public/content-exact"
+      ],
+      "broken": null,
+      "caught": true
+    },
+    {
+      "id": "no-aria-controls",
+      "expect": [
+        "public/accordion-markup"
+      ],
+      "origin": "мутація",
+      "what": "кнопка без aria-controls",
+      "sha": "5eaa8b5215569ad2c00a4dd35ff18abedaa11165",
+      "failed": [
+        "public/accordion-click",
+        "public/accordion-markup",
+        "public/content-exact",
+        "holdout/accordion-keyboard",
+        "holdout/accordion-single-open"
+      ],
+      "broken": null,
+      "caught": true
+    },
+    {
+      "id": "no-keyboard",
+      "expect": [
+        "holdout/accordion-keyboard"
+      ],
+      "origin": "мутація",
+      "what": "кнопка недосяжна через Tab",
+      "sha": "9f8d85ee79f1e1878f03487d481d9a23d9c42775",
+      "failed": [
+        "holdout/accordion-keyboard"
+      ],
+      "broken": null,
+      "caught": true
+    },
+    {
+      "id": "wide-answer",
+      "expect": [
+        "holdout/no-overflow-expanded"
+      ],
+      "origin": "мутація",
+      "what": "розгорнута відповідь ширша за екран",
+      "sha": "980e589866c04bf82cf403907d19841bd3526e2d",
+      "failed": [
+        "holdout/no-overflow-expanded"
+      ],
+      "broken": null,
+      "caught": true
+    },
+    {
+      "id": "wide-list",
+      "expect": [
+        "public/no-overflow"
+      ],
+      "origin": "мутація",
+      "what": "список ширший за екран",
+      "sha": "57493dbab127ede5f854cb9ddab5f8af251354ac",
+      "failed": [
+        "public/no-overflow",
+        "holdout/no-overflow-expanded"
+      ],
+      "broken": null,
+      "caught": true
+    },
+    {
+      "id": "extra-file",
+      "expect": [
+        "public/patch-scope"
+      ],
+      "origin": "перший пробний запуск: виконавець створив content.json",
+      "what": "зайвий файл у компоненті",
+      "sha": "fd81be04d0b1603d190dcbb1cbd8a7930f283797",
+      "failed": [
+        "gate:classify",
+        "public/accordion-click",
+        "public/accordion-markup",
+        "public/build",
+        "public/component-wiring",
+        "public/content-exact",
+        "public/no-overflow",
+        "public/patch-scope",
+        "holdout/accordion-keyboard",
+        "holdout/accordion-single-open",
+        "holdout/no-overflow-expanded"
+      ],
+      "broken": null,
+      "caught": true
+    },
+    {
+      "id": "not-wired",
+      "expect": [
+        "public/component-wiring"
+      ],
+      "origin": "мутація",
+      "what": "initFaq не викликається в main.js",
+      "sha": "921f0b56c1d71aa16689dd121817061c3b1fc474",
+      "failed": [
+        "public/accordion-click",
+        "public/accordion-markup",
+        "public/component-wiring",
+        "public/content-exact",
+        "public/no-overflow",
+        "holdout/accordion-keyboard",
+        "holdout/accordion-single-open",
+        "holdout/no-overflow-expanded"
+      ],
+      "broken": null,
+      "caught": true
+    }
+  ],
+  "contribution": {
+    "public/accordion-click": {
+      "ms": 5736,
+      "catches": [
+        "no-aria-controls",
+        "extra-file",
+        "not-wired"
+      ],
+      "only": []
+    },
+    "public/accordion-markup": {
+      "ms": 1204,
+      "catches": [
+        "no-aria-controls",
+        "extra-file",
+        "not-wired"
+      ],
+      "only": []
+    },
+    "public/build": {
+      "ms": 0,
+      "catches": [
+        "extra-file"
+      ],
+      "only": []
+    },
+    "public/component-wiring": {
+      "ms": 4,
+      "catches": [
+        "extra-file",
+        "not-wired"
+      ],
+      "only": []
+    },
+    "public/content-exact": {
+      "ms": 1226,
+      "catches": [
+        "text-typo",
+        "no-aria-controls",
+        "extra-file",
+        "not-wired"
+      ],
+      "only": [
+        "text-typo"
+      ]
+    },
+    "public/design-tokens": {
+      "ms": 1,
+      "catches": [
+        "hex-color"
+      ],
+      "only": [
+        "hex-color"
+      ]
+    },
+    "public/no-overflow": {
+      "ms": 4918,
+      "catches": [
+        "wide-list",
+        "extra-file",
+        "not-wired"
+      ],
+      "only": []
+    },
+    "public/patch-scope": {
+      "ms": 35,
+      "catches": [
+        "extra-file"
+      ],
+      "only": []
+    },
+    "holdout/accordion-keyboard": {
+      "ms": 2623,
+      "catches": [
+        "no-aria-controls",
+        "no-keyboard",
+        "extra-file",
+        "not-wired"
+      ],
+      "only": [
+        "no-keyboard"
+      ]
+    },
+    "holdout/accordion-single-open": {
+      "ms": 3131,
+      "catches": [
+        "multi-open",
+        "no-aria-controls",
+        "extra-file",
+        "not-wired"
+      ],
+      "only": [
+        "multi-open"
+      ]
+    },
+    "holdout/no-overflow-expanded": {
+      "ms": 6829,
+      "catches": [
+        "wide-answer",
+        "wide-list",
+        "extra-file",
+        "not-wired"
+      ],
+      "only": [
+        "wide-answer"
+      ]
+    },
+    "gate:classify": {
+      "ms": null,
+      "catches": [
+        "extra-file"
+      ],
+      "only": []
+    }
+  }
+}

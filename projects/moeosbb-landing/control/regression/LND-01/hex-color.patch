@@ -1,0 +1,13 @@
+diff --git a/src/components/faq/faq.css b/src/components/faq/faq.css
+index 205836d..ff1815b 100644
+--- a/src/components/faq/faq.css
++++ b/src/components/faq/faq.css
+@@ -41,7 +41,7 @@
+     border: none;
+     border-radius: var(--radius-lg);
+     background-color: transparent;
+-    color: var(--neutral-07);
++    color: #222222;
+     font: inherit;
+     letter-spacing: var(--tracking-body);
+     text-align: left;

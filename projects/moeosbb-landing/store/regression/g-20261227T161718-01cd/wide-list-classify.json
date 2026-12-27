@@ -1,0 +1,43 @@
+{
+  "gate": "classify",
+  "sha": "57493dbab127ede5f854cb9ddab5f8af251354ac",
+  "base": "b884f94e1067206aa289fffb6c9a3fba3fd566a3",
+  "verdict": "PASS",
+  "declared_class": "ui-block",
+  "patch_class": "ui-block",
+  "mode": "light",
+  "files": [
+    {
+      "path": "src/components/faq/faq.css",
+      "status": "A",
+      "class": "ui-block"
+    },
+    {
+      "path": "src/components/faq/faq.html",
+      "status": "A",
+      "class": "ui-block"
+    },
+    {
+      "path": "src/components/faq/faq.js",
+      "status": "A",
+      "class": "ui-block"
+    },
+    {
+      "path": "src/index.html",
+      "status": "M",
+      "class": "ui-block"
+    },
+    {
+      "path": "src/scripts/main.js",
+      "status": "M",
+      "class": "ui-block"
+    },
+    {
+      "path": "src/styles/main.css",
+      "status": "M",
+      "class": "ui-block"
+    }
+  ],
+  "reason": null,
+  "feedback": null
+}

@@ -16,6 +16,7 @@ import { serve } from "./server.mjs";
 import { rulesHash } from "./rules.mjs";
 import { readEvidence, writeEvidence } from "./evidence.mjs";
 import { loadOwners } from "./owners.mjs";
+import { regress } from "./regress.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -253,6 +254,7 @@ function execute(project, store, runId, task, candidateRef = null) {
         FACTORY_WORKTREE: worktree,
         FACTORY_CANDIDATE: state.sha ?? "",
         FACTORY_ATTEMPT: String(attempt),
+        FACTORY_STACK: JSON.stringify(project.stack ?? {}),
       },
     });
     const exitCode = result.status ?? 2;
@@ -844,6 +846,15 @@ try {
   } else if (command === "dismiss" && projectName && flag("run") && flag("by") && flag("why")) {
     dismiss(projectName, flag("run"), flag("by"), flag("why"));
   } else if (command === "probe" && projectName) probe(projectName);
+  else if (command === "regress" && projectName && flag("task")) {
+    const project = loadProject(projectName);
+    const store = openStore(project.storeDir);
+    const id = `g-${newRunId().slice(2)}`;
+    const result = regress(ROOT, project, store, flag("task"), id);
+    buildDashboard(ROOT, project, store);
+    console.log(`${id}  ${result}  звіт: ${join(project.storeDir, "regression", id, "summary.json")}`);
+    process.exitCode = result === "REGRESSION_PASSED" ? 0 : result === "REGRESSION_FAILED" ? 1 : 2;
+  }
   else if (command === "serve" && projectName) {
     const project = loadProject(projectName);
     serve(ROOT, project, openStore(project.storeDir), Number(flag("port") ?? 4173));
@@ -860,6 +871,7 @@ try {
         "  node engine/factory.mjs promote <project> --run <ID запуску> --by <імʼя>",
         "  node engine/factory.mjs dismiss <project> --run <ID запуску> --by <імʼя> --why <причина>",
         "  node engine/factory.mjs probe <project>",
+        "  node engine/factory.mjs regress <project> --task <ID>",
         "  node engine/factory.mjs serve <project> [--port 4173]",
         "  node engine/factory.mjs status <project>",
         "  node engine/factory.mjs verify <project>",

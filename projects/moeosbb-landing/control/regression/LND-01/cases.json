@@ -1,0 +1,19 @@
+{
+  "task": "LND-01",
+  "req_hash": "87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add",
+  "golden": {
+    "patch": "golden.patch",
+    "origin": "коміт f4775b5f, прийнятий запуском r-20261227T091011-332c"
+  },
+  "cases": [
+    { "id": "multi-open", "expect": ["holdout/accordion-single-open"], "origin": "відомий дефект для ДЗ: запуск r-20261227T091149-8b4a", "what": "відповіді не згортають одна одну" },
+    { "id": "hex-color", "expect": ["public/design-tokens"], "origin": "мутація", "what": "колір задано hex-значенням замість токена" },
+    { "id": "text-typo", "expect": ["public/content-exact"], "origin": "реальна розбіжність тексту після правки вимоги 27.12", "what": "текст відповіді відрізняється від content.json" },
+    { "id": "no-aria-controls", "expect": ["public/accordion-markup"], "origin": "мутація", "what": "кнопка без aria-controls" },
+    { "id": "no-keyboard", "expect": ["holdout/accordion-keyboard"], "origin": "мутація", "what": "кнопка недосяжна через Tab" },
+    { "id": "wide-answer", "expect": ["holdout/no-overflow-expanded"], "origin": "мутація", "what": "розгорнута відповідь ширша за екран" },
+    { "id": "wide-list", "expect": ["public/no-overflow"], "origin": "мутація", "what": "список ширший за екран" },
+    { "id": "extra-file", "expect": ["public/patch-scope"], "origin": "перший пробний запуск: виконавець створив content.json", "what": "зайвий файл у компоненті" },
+    { "id": "not-wired", "expect": ["public/component-wiring"], "origin": "мутація", "what": "initFaq не викликається в main.js" }
+  ]
+}

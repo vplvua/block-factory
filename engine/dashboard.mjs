@@ -2,7 +2,7 @@
 // будь-яке число можна звірити із сирим журналом. Вимоги показуються з
 // control/ як є. У статичному файлі панель лише для читання; редагування
 // й погодження доступні, коли її віддає локальний сервер (команда serve).
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listRequirements } from "./requirement.mjs";
 import { readEvidence } from "./evidence.mjs";
@@ -27,7 +27,15 @@ export function renderDashboard(project, store, live = null, evidenceBase = `../
   try {
     queueMax = JSON.parse(readFileSync(join(project.controlDir, "limits.json"), "utf8")).reviewQueueMax ?? null;
   } catch {}
+  // Останній прогін регресійного набору (за подією в журналі).
+  let regression = null;
+  const lastRegress = store.read().findLast((event) => event.event === "regression.finished");
+  if (lastRegress) {
+    const file = join(project.storeDir, "regression", lastRegress.note.split(":")[0], "summary.json");
+    if (existsSync(file)) regression = { ...JSON.parse(readFileSync(file, "utf8")), ts: lastRegress.ts };
+  }
   const data = {
+    regression,
     owners,
     queueMax,
     evidence,
@@ -139,6 +147,15 @@ const TEMPLATE = `<!doctype html>
   <section class="card">
     <h2>Запуски</h2>
     <div id="runs"></div>
+  </section>
+  <section class="card">
+    <h2>Порівняння запусків</h2>
+    <p class="muted">Порівнювати можна лише запуски з однаковими умовами: той самий базовий коміт, версія вимоги і відбиток правил. Такі запуски мають однакову літеру групи.</p>
+    <div id="compare" class="scroll"></div>
+  </section>
+  <section class="card">
+    <h2>Регресійний набір і внесок перевірок</h2>
+    <div id="regression" class="scroll"></div>
   </section>
   <section class="card">
     <h2>Рішення людини і перевірки самої фабрики</h2>
@@ -410,6 +427,98 @@ const TEMPLATE = `<!doctype html>
       table.append(row);
     }
     queueNode.append(table);
+  }
+
+  // ---- Порівняння запусків ----
+  const compareNode = document.getElementById("compare");
+  const groups = new Map();
+  const compareTable = el("table");
+  const compareHead = el("tr");
+  ["Група", "Запуск", "База", "Вимога", "Правила", "Кандидат", "Спроб", "Моделі", "$", "Хвилин", "Статус"].forEach((name) => compareHead.append(el("th", name)));
+  compareTable.append(compareHead);
+  for (const run of list) {
+    const first = run.events[0];
+    const baseSha = (run.events.find((event) => event.stage === "preflight") || {}).sha;
+    const req = (run.events.findLast((event) => event.req_hash) || {}).req_hash;
+    const rules = first.rules_hash;
+    let group = "не зафіксовано";
+    if (baseSha && req && rules) {
+      const key = baseSha + req + rules;
+      if (!groups.has(key)) groups.set(key, String.fromCharCode(65 + groups.size));
+      group = groups.get(key);
+    }
+    const models = [...new Set(run.events.filter(isCall).map((event) => event.model))].join(", ");
+    const attempts = Math.max(0, ...run.events.map((event) => event.attempt || 0));
+    const minutes = (new Date(run.events.at(-1).ts) - new Date(first.ts)) / 60000;
+    const row = el("tr");
+    row.append(
+      el("td", group),
+      el("td", run.id, "mono"),
+      el("td", baseSha ? baseSha.slice(0, 8) : "", "mono"),
+      el("td", req ? req.slice(0, 8) : "", "mono"),
+      el("td", rules ? rules.slice(0, 8) : "", "mono"),
+      el("td", run.events.some((event) => event.event === "candidate.provided") ? "наданий" : "виконавець"),
+      el("td", String(attempts)),
+      el("td", models),
+      el("td", money(run.cost)),
+      el("td", minutes.toFixed(1)),
+      el("td", run.status),
+    );
+    compareTable.append(row);
+  }
+  compareNode.append(compareTable);
+
+  // ---- Регресійний набір ----
+  const regNode = document.getElementById("regression");
+  if (!data.regression) regNode.append(el("p", "Регресійний набір ще не запускався (команда regress).", "muted"));
+  else {
+    const reg = data.regression;
+    const line = el("p");
+    line.append(
+      el("span", reg.status, "badge " + (reg.status === "REGRESSION_PASSED" ? "ACCEPTED" : "REJECTED")),
+      el("span", " " + reg.id + " · " + time(reg.ts) + " · правила " + reg.rules_hash.slice(0, 8), "muted"),
+    );
+    regNode.append(line);
+    if (reg.cases) {
+      const cases = el("table");
+      const head = el("tr");
+      ["Дефект", "Що зламано", "Звідки", "Має зловити", "Спіймано", "Усі перевірки, що впали"].forEach((name) => head.append(el("th", name)));
+      cases.append(head);
+      for (const entry of reg.cases) {
+        const row = el("tr");
+        row.append(
+          el("td", entry.id, "mono"),
+          el("td", entry.what || "", "note"),
+          el("td", entry.origin || "", "note"),
+          el("td", entry.expect.join(", "), "mono"),
+          el("td", entry.caught ? "так" : "НІ" + (entry.broken ? ": " + entry.broken : "")),
+          el("td", entry.failed.join(", "), "note"),
+        );
+        cases.append(row);
+      }
+      regNode.append(cases, el("h3", "Внесок перевірок"));
+      const contrib = el("table");
+      const head2 = el("tr");
+      ["Перевірка", "Час, мс", "Ловить дефектів", "З них лише вона", "Висновок"].forEach((name) => head2.append(el("th", name)));
+      contrib.append(head2);
+      for (const [check, value] of Object.entries(reg.contribution)) {
+        const row = el("tr");
+        const verdict = value.only.length
+          ? "незамінна для: " + value.only.join(", ")
+          : value.catches.length
+            ? "дублює інші перевірки на цьому наборі"
+            : "не спіймала жодного дефекту: потрібен приклад або перевірка зайва";
+        row.append(
+          el("td", check, "mono"),
+          el("td", value.ms === null ? "" : String(value.ms)),
+          el("td", String(value.catches.length)),
+          el("td", String(value.only.length)),
+          el("td", verdict, "note"),
+        );
+        contrib.append(row);
+      }
+      regNode.append(contrib);
+    }
   }
 
   // ---- Правила і власники ----

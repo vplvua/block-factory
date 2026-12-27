@@ -1,5 +1,15 @@
 {
   "name": "moeosbb-landing",
   "target": "../../MoeOSBB/moeosbb-landing",
-  "baseRef": "main"
+  "baseRef": "main",
+  "stack": {
+    "build": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "outDir": "dist",
+    "entry": "index.html",
+    "deps": "node_modules"
+  }
 }

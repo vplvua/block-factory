@@ -1,0 +1,12 @@
+diff --git a/src/components/faq/faq.css b/src/components/faq/faq.css
+index 205836d..dd1db33 100644
+--- a/src/components/faq/faq.css
++++ b/src/components/faq/faq.css
+@@ -103,3 +103,7 @@
+     transform: translateY(0);
+   }
+ }
++
++.faq .faq-list {
++  min-width: 1400px;
++}

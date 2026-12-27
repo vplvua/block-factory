@@ -1,0 +1,48 @@
+{
+  "gate": "classify",
+  "sha": "fd81be04d0b1603d190dcbb1cbd8a7930f283797",
+  "base": "b884f94e1067206aa289fffb6c9a3fba3fd566a3",
+  "verdict": "FAIL",
+  "declared_class": "ui-block",
+  "patch_class": "dependency",
+  "mode": "manual",
+  "files": [
+    {
+      "path": "src/components/faq/content.json",
+      "status": "A",
+      "class": "dependency"
+    },
+    {
+      "path": "src/components/faq/faq.css",
+      "status": "A",
+      "class": "ui-block"
+    },
+    {
+      "path": "src/components/faq/faq.html",
+      "status": "A",
+      "class": "ui-block"
+    },
+    {
+      "path": "src/components/faq/faq.js",
+      "status": "A",
+      "class": "ui-block"
+    },
+    {
+      "path": "src/index.html",
+      "status": "M",
+      "class": "ui-block"
+    },
+    {
+      "path": "src/scripts/main.js",
+      "status": "M",
+      "class": "ui-block"
+    },
+    {
+      "path": "src/styles/main.css",
+      "status": "M",
+      "class": "ui-block"
+    }
+  ],
+  "reason": "патч має клас \"dependency\", а вимога заявляє \"ui-block\"; через файли: src/components/faq/content.json",
+  "feedback": "патч має клас \"dependency\", а вимога заявляє \"ui-block\"; через файли: src/components/faq/content.json"
+}

@@ -1,0 +1,31 @@
+{
+  "gate": "holdout",
+  "sha": "9f8d85ee79f1e1878f03487d481d9a23d9c42775",
+  "base": "b884f94e1067206aa289fffb6c9a3fba3fd566a3",
+  "checks_hash": "c92b69a053ed8eea397dbccb2e85c643e339d1a219f2eef0f1672d18d9667ce2",
+  "repeats": 1,
+  "flaky": [],
+  "verdict": "FAIL",
+  "passed": 2,
+  "total": 3,
+  "checks": [
+    {
+      "id": "holdout/accordion-keyboard",
+      "pass": false,
+      "ms": 2170,
+      "class": "keyboard"
+    },
+    {
+      "id": "holdout/accordion-single-open",
+      "pass": true,
+      "ms": 3132
+    },
+    {
+      "id": "holdout/no-overflow-expanded",
+      "pass": true,
+      "ms": 6852
+    }
+  ],
+  "reason": "holdout: не пройдено 1 з 3",
+  "feedback": "закриті перевірки не пройдено; класи помилок: keyboard"
+}

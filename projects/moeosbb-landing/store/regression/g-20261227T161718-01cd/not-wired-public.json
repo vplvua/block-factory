@@ -1,0 +1,60 @@
+{
+  "gate": "public",
+  "sha": "921f0b56c1d71aa16689dd121817061c3b1fc474",
+  "base": "b884f94e1067206aa289fffb6c9a3fba3fd566a3",
+  "checks_hash": "417fc0aab596dbe24e94c7eb9b9a0c873f8e8fb60e2b8ccbd4d7facfde0a4ade",
+  "repeats": 1,
+  "flaky": [],
+  "verdict": "FAIL",
+  "passed": 3,
+  "total": 8,
+  "checks": [
+    {
+      "id": "public/accordion-click",
+      "pass": false,
+      "ms": 8048,
+      "message": "перевірка не змогла відпрацювати: page.waitForSelector: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#faq-container button[aria-expanded]')\u001b[22m\n"
+    },
+    {
+      "id": "public/accordion-markup",
+      "pass": false,
+      "ms": 8055,
+      "message": "перевірка не змогла відпрацювати: page.waitForSelector: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#faq-container button[aria-expanded]')\u001b[22m\n"
+    },
+    {
+      "id": "public/build",
+      "pass": true,
+      "ms": 0
+    },
+    {
+      "id": "public/component-wiring",
+      "pass": false,
+      "ms": 4,
+      "message": "main.js не викликає initFaq() у Promise.all"
+    },
+    {
+      "id": "public/content-exact",
+      "pass": false,
+      "ms": 8059,
+      "message": "перевірка не змогла відпрацювати: page.waitForSelector: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#faq-container button[aria-expanded]')\u001b[22m\n"
+    },
+    {
+      "id": "public/design-tokens",
+      "pass": true,
+      "ms": 0
+    },
+    {
+      "id": "public/no-overflow",
+      "pass": false,
+      "ms": 8051,
+      "message": "перевірка не змогла відпрацювати: page.waitForSelector: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#faq-container button[aria-expanded]')\u001b[22m\n"
+    },
+    {
+      "id": "public/patch-scope",
+      "pass": true,
+      "ms": 36
+    }
+  ],
+  "reason": "public: не пройдено 5 з 8",
+  "feedback": "public/accordion-click: перевірка не змогла відпрацювати: page.waitForSelector: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#faq-container button[aria-expanded]')\u001b[22m\n\npublic/accordion-markup: перевірка не змогла відпрацювати: page.waitForSelector: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#faq-container button[aria-expanded]')\u001b[22m\n\npublic/component-wiring: main.js не викликає initFaq() у Promise.all\npublic/content-exact: перевірка не змогла відпрацювати: page.waitForSelector: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#faq-container button[aria-expanded]')\u001b[22m\n\npublic/no-overflow: перевірка не змогла відпрацювати: page.waitForSelector: Timeout 8000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#faq-container button[aria-expanded]')\u001b[22m\n"
+}

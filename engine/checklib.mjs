@@ -34,7 +34,18 @@ const TYPES = {
   ".webmanifest": "application/manifest+json",
 };
 
+// Стек проєкту (команда збірки, тека результату) задається в project.json,
+// щоб рушій не знав про конкретний збирач.
+function stack() {
+  let custom = {};
+  try {
+    custom = JSON.parse(process.env.FACTORY_STACK ?? "{}");
+  } catch {}
+  return { build: ["npm", "run", "build"], outDir: "dist", entry: "index.html", deps: "node_modules", ...custom };
+}
+
 export function prepareBuild(worktree, sha, target) {
+  const { build: command, outDir, entry, deps } = stack();
   const dir = join(tmpdir(), "block-factory", "build", sha);
   const marker = join(dir, ".factory-build.json");
   if (existsSync(marker)) return { dir, ...JSON.parse(readFileSync(marker, "utf8")) };
@@ -42,16 +53,16 @@ export function prepareBuild(worktree, sha, target) {
   const archive = spawnSync("git", ["-C", worktree, "archive", sha], { maxBuffer: 1024 ** 3 });
   if (archive.status !== 0) return { dir, ok: false, log: "git archive не вдався" };
   spawnSync("tar", ["-x", "-C", dir], { input: archive.stdout });
-  if (!existsSync(join(dir, "node_modules"))) symlinkSync(join(target, "node_modules"), join(dir, "node_modules"));
+  if (deps && !existsSync(join(dir, deps))) symlinkSync(join(target, deps), join(dir, deps));
   // Збірка отримує мінімальне оточення: без токенів і змінних фабрики.
-  const build = spawnSync("npm", ["run", "build"], {
+  const build = spawnSync(command[0], command.slice(1), {
     cwd: dir,
     encoding: "utf8",
     timeout: 180000,
     env: { PATH: process.env.PATH, HOME: process.env.HOME, LANG: process.env.LANG ?? "C.UTF-8" },
   });
   const result = {
-    ok: build.status === 0 && existsSync(join(dir, "dist", "index.html")),
+    ok: build.status === 0 && existsSync(join(dir, outDir, entry)),
     log: `${build.stdout ?? ""}${build.stderr ?? ""}`.slice(-1500),
   };
   writeFileSync(marker, JSON.stringify(result));
@@ -134,7 +145,7 @@ export async function runChecks(kind) {
   try {
     if (build.ok) {
       const { chromium } = await import("playwright");
-      server = await serveDir(join(build.dir, "dist"));
+      server = await serveDir(join(build.dir, stack().outDir));
       browser = await chromium.launch();
     }
   } catch (error) {
@@ -156,7 +167,7 @@ export async function runChecks(kind) {
       if (!build.ok) throw new Error("збірка кандидата не вдалась");
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       pages.push(page);
-      await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+      await page.goto(`http://127.0.0.1:${server.address().port}/${stack().entry}`);
       await page.waitForSelector(selector, { state: "attached", timeout: 8000 });
       await page.waitForTimeout(400);
       return page;
@@ -171,7 +182,7 @@ export async function runChecks(kind) {
   const flaky = [];
   let repeats = 1;
   try {
-    repeats = JSON.parse(readFileSync(join(env.FACTORY_CONTROL, "limits.json"), "utf8")).checkRepeats ?? 1;
+    repeats = Number(env.FACTORY_CHECK_REPEATS) || (JSON.parse(readFileSync(join(env.FACTORY_CONTROL, "limits.json"), "utf8")).checkRepeats ?? 1);
   } catch {}
   for (const file of readdirSync(checksDir).filter((name) => name.endsWith(".mjs")).sort()) {
     const id = `${kind}/${file.replace(/\.mjs$/, "")}`;
@@ -180,6 +191,7 @@ export async function runChecks(kind) {
     // розходяться, перевірка нестабільна: це не вердикт про кандидата.
     let outcome;
     const seen = [];
+    const checkStarted = Date.now();
     for (let round = 0; round < repeats; round += 1) {
       try {
         outcome = await module.default(ctx);
@@ -189,7 +201,7 @@ export async function runChecks(kind) {
       seen.push(Boolean(outcome.pass));
     }
     if (new Set(seen).size > 1) flaky.push({ id, results: seen });
-    const entry = { id, pass: Boolean(outcome.pass) };
+    const entry = { id, pass: Boolean(outcome.pass), ms: Math.round((Date.now() - checkStarted) / repeats) };
     // Для holdout у звіт і до виконавця йде лише клас помилки, без подробиць.
     if (!entry.pass) {
       if (secret) entry.class = module.errorClass ?? "holdout";

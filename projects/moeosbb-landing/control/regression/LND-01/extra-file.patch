@@ -1,0 +1,7 @@
+diff --git a/src/components/faq/content.json b/src/components/faq/content.json
+new file mode 100644
+index 0000000..0967ef4
+--- /dev/null
++++ b/src/components/faq/content.json
+@@ -0,0 +1 @@
++{}

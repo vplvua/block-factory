@@ -1,0 +1,56 @@
+{
+  "gate": "public",
+  "sha": "17a3d2031d7a4a7db2808a2dae6a13ca699870d0",
+  "base": "b884f94e1067206aa289fffb6c9a3fba3fd566a3",
+  "checks_hash": "417fc0aab596dbe24e94c7eb9b9a0c873f8e8fb60e2b8ccbd4d7facfde0a4ade",
+  "repeats": 1,
+  "flaky": [],
+  "verdict": "FAIL",
+  "passed": 7,
+  "total": 8,
+  "checks": [
+    {
+      "id": "public/accordion-click",
+      "pass": true,
+      "ms": 5706
+    },
+    {
+      "id": "public/accordion-markup",
+      "pass": true,
+      "ms": 1202
+    },
+    {
+      "id": "public/build",
+      "pass": true,
+      "ms": 0
+    },
+    {
+      "id": "public/component-wiring",
+      "pass": true,
+      "ms": 2
+    },
+    {
+      "id": "public/content-exact",
+      "pass": true,
+      "ms": 1202
+    },
+    {
+      "id": "public/design-tokens",
+      "pass": false,
+      "ms": 1,
+      "message": "кольори не з токенів: #222222"
+    },
+    {
+      "id": "public/no-overflow",
+      "pass": true,
+      "ms": 4883
+    },
+    {
+      "id": "public/patch-scope",
+      "pass": true,
+      "ms": 30
+    }
+  ],
+  "reason": "public: не пройдено 1 з 8",
+  "feedback": "public/design-tokens: кольори не з токенів: #222222"
+}

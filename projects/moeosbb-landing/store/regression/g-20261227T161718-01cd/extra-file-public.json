@@ -1,0 +1,62 @@
+{
+  "gate": "public",
+  "sha": "fd81be04d0b1603d190dcbb1cbd8a7930f283797",
+  "base": "b884f94e1067206aa289fffb6c9a3fba3fd566a3",
+  "checks_hash": "417fc0aab596dbe24e94c7eb9b9a0c873f8e8fb60e2b8ccbd4d7facfde0a4ade",
+  "repeats": 1,
+  "flaky": [],
+  "verdict": "FAIL",
+  "passed": 1,
+  "total": 8,
+  "checks": [
+    {
+      "id": "public/accordion-click",
+      "pass": false,
+      "ms": 1,
+      "message": "перевірка не змогла відпрацювати: збірка кандидата не вдалась"
+    },
+    {
+      "id": "public/accordion-markup",
+      "pass": false,
+      "ms": 0,
+      "message": "перевірка не змогла відпрацювати: збірка кандидата не вдалась"
+    },
+    {
+      "id": "public/build",
+      "pass": false,
+      "ms": 0,
+      "message": "збірка не вдалась: збірку не запущено: патч змінює файли, небезпечні для збірки: src/components/faq/content.json"
+    },
+    {
+      "id": "public/component-wiring",
+      "pass": false,
+      "ms": 1,
+      "message": "немає faq.html; немає faq.css; немає faq.js; faq.js не експортує async function initFaq(); в index.html немає faq-container; main.css не імпортує faq.css; main.js не викликає initFaq() у Promise.all"
+    },
+    {
+      "id": "public/content-exact",
+      "pass": false,
+      "ms": 0,
+      "message": "перевірка не змогла відпрацювати: збірка кандидата не вдалась"
+    },
+    {
+      "id": "public/design-tokens",
+      "pass": true,
+      "ms": 0
+    },
+    {
+      "id": "public/no-overflow",
+      "pass": false,
+      "ms": 0,
+      "message": "перевірка не змогла відпрацювати: збірка кандидата не вдалась"
+    },
+    {
+      "id": "public/patch-scope",
+      "pass": false,
+      "ms": 11,
+      "message": "патч зачіпає недозволені файли: src/components/faq/content.json"
+    }
+  ],
+  "reason": "public: не пройдено 7 з 8",
+  "feedback": "public/accordion-click: перевірка не змогла відпрацювати: збірка кандидата не вдалась\npublic/accordion-markup: перевірка не змогла відпрацювати: збірка кандидата не вдалась\npublic/build: збірка не вдалась: збірку не запущено: патч змінює файли, небезпечні для збірки: src/components/faq/content.json\npublic/component-wiring: немає faq.html; немає faq.css; немає faq.js; faq.js не експортує async function initFaq(); в index.html немає faq-container; main.css не імпортує faq.css; main.js не викликає initFaq() у Promise.all\npublic/content-exact: перевірка не змогла відпрацювати: збірка кандидата не вдалась\npublic/no-overflow: перевірка не змогла відпрацювати: збірка кандидата не вдалась\npublic/patch-scope: патч зачіпає недозволені файли: src/components/faq/content.json"
+}
