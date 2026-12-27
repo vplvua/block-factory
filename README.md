@@ -110,6 +110,11 @@ export FACTORY_TARGET="$PWD/../moeosbb-landing"
    node engine/factory.mjs run moeosbb-landing --task LND-01 --candidate check/fixed
    ```
 
+   Ті самі коміти опубліковано в лендингу: дефект у гілці
+   `defect/LND-01-multi-open` (`218318e8`), прийнятий блок у гілці
+   `factory/LND-01/r-20261227T091011-332c` (`f4775b5f`). Замість патчів
+   можна подати їх: `--candidate origin/defect/LND-01-multi-open`.
+
    Очікувано: перший запуск `REJECTED` («наданого кандидата відхилив
    "holdout"»), модель не викликається. Другий доходить до рецензента;
    для цього кроку потрібен встановлений Claude Code з входом в акаунт
