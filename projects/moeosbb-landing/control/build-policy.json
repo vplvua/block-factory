@@ -1,0 +1,12 @@
+{
+  "allow": [
+    "^src/[a-z0-9-]+\\.html$",
+    "^src/(components|styles|scripts)/[a-z0-9/-]+\\.(html|css|js)$",
+    "^src/assets/[a-zA-Z0-9/_-]+\\.(svg|png|jpg|webp|woff2)$"
+  ],
+  "deny": [
+    "(^|/)\\.",
+    "(config|rc)\\.[a-z]+$",
+    "^src/scripts/generate-sprite\\.js$"
+  ]
+}

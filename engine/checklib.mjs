@@ -43,13 +43,34 @@ function prepareBuild(worktree, sha, target) {
   if (archive.status !== 0) return { dir, ok: false, log: "git archive не вдався" };
   spawnSync("tar", ["-x", "-C", dir], { input: archive.stdout });
   if (!existsSync(join(dir, "node_modules"))) symlinkSync(join(target, "node_modules"), join(dir, "node_modules"));
-  const build = spawnSync("npm", ["run", "build"], { cwd: dir, encoding: "utf8", timeout: 180000 });
+  // Збірка отримує мінімальне оточення: без токенів і змінних фабрики.
+  const build = spawnSync("npm", ["run", "build"], {
+    cwd: dir,
+    encoding: "utf8",
+    timeout: 180000,
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, LANG: process.env.LANG ?? "C.UTF-8" },
+  });
   const result = {
     ok: build.status === 0 && existsSync(join(dir, "dist", "index.html")),
     log: `${build.stdout ?? ""}${build.stderr ?? ""}`.slice(-1500),
   };
   writeFileSync(marker, JSON.stringify(result));
   return { dir, ...result };
+}
+
+// Збірка виконує код із репозиторію (скрипти package.json, конфіги збирача),
+// тому кандидат, який змінив щось поза дозволеними для збірки шляхами,
+// не збирається взагалі. Без файла правил збірка заборонена.
+function buildGuard(controlDir, changed) {
+  const file = join(controlDir, "build-policy.json");
+  if (!existsSync(file)) return { ok: false, missing: true, unsafe: [] };
+  const policy = JSON.parse(readFileSync(file, "utf8"));
+  const allow = policy.allow.map((pattern) => new RegExp(pattern));
+  const deny = policy.deny.map((pattern) => new RegExp(pattern));
+  const unsafe = changed.filter(
+    (path) => !allow.some((re) => re.test(path)) || deny.some((re) => re.test(path)),
+  );
+  return { ok: unsafe.length === 0, unsafe };
 }
 
 function serveDir(root) {
@@ -93,7 +114,17 @@ export async function runChecks(kind) {
 
   const git = (...args) => spawnSync("git", ["-C", worktree, ...args], { encoding: "utf8" });
   const base = git("merge-base", sha, env.FACTORY_BASE_REF).stdout.trim();
-  const build = prepareBuild(worktree, sha, env.FACTORY_TARGET);
+  if (!base) finish(2, { verdict: "ERROR", reason: "не вдалося визначити базовий коміт кандидата" });
+  const changed = git("diff", "--name-only", `${base}..${sha}`).stdout.split("\n").filter(Boolean);
+  const guard = buildGuard(env.FACTORY_CONTROL, changed);
+  if (guard.missing) finish(2, { verdict: "ERROR", reason: "немає control/build-policy.json: збирати кандидата заборонено" });
+  const build = guard.ok
+    ? prepareBuild(worktree, sha, env.FACTORY_TARGET)
+    : {
+        dir: join(tmpdir(), "block-factory", "build", "none"),
+        ok: false,
+        log: `збірку не запущено: патч змінює файли, небезпечні для збірки: ${guard.unsafe.join(", ")}`.slice(0, 600),
+      };
   const reqDir = requirementDir(env.FACTORY_CONTROL, env.FACTORY_TASK);
   const content = JSON.parse(readFileSync(join(reqDir, "content.json"), "utf8"));
 
