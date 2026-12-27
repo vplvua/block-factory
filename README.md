@@ -62,13 +62,14 @@ node engine/factory.mjs status <проєкт>
 
 ## Як повторити перевірку
 
-Потрібні Node.js 20+ і доступ до репозиторію лендингу на коміті
-`b884f94` (гілка `main`). Модель для кроків 1–3 не потрібна, вони
+Потрібні Node.js 20+ і публічний репозиторій лендингу на коміті
+`b884f94` (гілка `main`). Коміти блоку фабрика тримає в локальних
+гілках і в `main` не зливає, тому їх відтворюють із патчів (крок 3). Модель для кроків 1–3 не потрібна, вони
 безплатні.
 
 ```bash
-git clone <цей репозиторій> block-factory
-git clone <репозиторій лендингу> moeosbb-landing
+git clone https://github.com/vplvua/block-factory.git
+git clone https://github.com/vplvua/moeosbb-landing.git
 (cd moeosbb-landing && npm ci)
 cd block-factory && npm ci && npx playwright install chromium
 export FACTORY_TARGET="$PWD/../moeosbb-landing"
