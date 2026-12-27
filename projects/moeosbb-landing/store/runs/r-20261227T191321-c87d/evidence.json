@@ -1,0 +1,45 @@
+{
+  "run_id": "r-20261227T191321-c87d",
+  "task": "LND-01",
+  "status": "REJECTED",
+  "sha": "f01e8d799fbda55ddded888124bef042bad6b339",
+  "req_hash": "87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add",
+  "rules_hash": "f0ad2cda0620b8e7740fa3dadcdbdcd44efd1cb7fe94c2be78dd617db5c1e65a",
+  "candidate": "створений виконавцем",
+  "cost_usd": 0.1968681,
+  "calls": [
+    {
+      "role": "executor",
+      "model": "claude-sonnet-5-6",
+      "cost_usd": 0.1968681,
+      "seq": 79
+    }
+  ],
+  "files": [
+    {
+      "name": "boundary-1.json",
+      "sha256": "9dc8b75d3800e8175cbb89f151fe6e7998301ac1bd985b673352ffba2617e287",
+      "bytes": 3457
+    },
+    {
+      "name": "handoff.md",
+      "sha256": "3f3de4a3619494995a72b1dc1fafcb32b2c58b2e40325f9ee607140889a4342e",
+      "bytes": 4316
+    },
+    {
+      "name": "implement-1.json",
+      "sha256": "d470acbc756414a24e8836570b499f999b4c707e0bbf94458f82610240ea6b71",
+      "bytes": 3922
+    },
+    {
+      "name": "preflight.json",
+      "sha256": "4e2545c6a0a5e2832789bc92c1d5f3e264aae784149f0b6907a6bcb200d44553",
+      "bytes": 194
+    },
+    {
+      "name": "spec.json",
+      "sha256": "cd5a57fb8af67771b26981642701cad94c327ba24b2919ca7644729495f4c76e",
+      "bytes": 197
+    }
+  ]
+}

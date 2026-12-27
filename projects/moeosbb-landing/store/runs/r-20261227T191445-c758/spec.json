@@ -1,0 +1,9 @@
+{
+  "gate": "spec",
+  "task": "LND-01",
+  "verdict": "PASS",
+  "req_hash": "87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add",
+  "criteria": 8,
+  "failures": [],
+  "reason": null
+}

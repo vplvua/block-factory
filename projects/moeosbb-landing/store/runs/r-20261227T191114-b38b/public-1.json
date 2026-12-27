@@ -1,0 +1,55 @@
+{
+  "gate": "public",
+  "sha": "218318e80f567762d48c63722cf7c7d0b4d952e2",
+  "base": "b884f94e1067206aa289fffb6c9a3fba3fd566a3",
+  "checks_hash": "417fc0aab596dbe24e94c7eb9b9a0c873f8e8fb60e2b8ccbd4d7facfde0a4ade",
+  "repeats": 2,
+  "flaky": [],
+  "verdict": "PASS",
+  "passed": 8,
+  "total": 8,
+  "checks": [
+    {
+      "id": "public/accordion-click",
+      "pass": true,
+      "ms": 5946
+    },
+    {
+      "id": "public/accordion-markup",
+      "pass": true,
+      "ms": 1227
+    },
+    {
+      "id": "public/build",
+      "pass": true,
+      "ms": 1
+    },
+    {
+      "id": "public/component-wiring",
+      "pass": true,
+      "ms": 1
+    },
+    {
+      "id": "public/content-exact",
+      "pass": true,
+      "ms": 1234
+    },
+    {
+      "id": "public/design-tokens",
+      "pass": true,
+      "ms": 0
+    },
+    {
+      "id": "public/no-overflow",
+      "pass": true,
+      "ms": 4887
+    },
+    {
+      "id": "public/patch-scope",
+      "pass": true,
+      "ms": 22
+    }
+  ],
+  "reason": null,
+  "feedback": null
+}

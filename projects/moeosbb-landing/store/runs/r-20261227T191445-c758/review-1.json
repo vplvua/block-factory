@@ -1,0 +1,29 @@
+{
+  "gate": "review",
+  "attempt": 1,
+  "sha": "51abed94e4ccec53584ba8c351e0734811e57de0",
+  "model": "claude-opus-5-6",
+  "files_read": [
+    "src/styles/main.css",
+    "src/styles/typography.css",
+    "src/styles/variables.css"
+  ],
+  "verdict": "PASS",
+  "findings": [
+    {
+      "criterion": "LND-01.1",
+      "severity": "note",
+      "problem": "Власні відступи секції не діють: `.container` перекриває `padding` класу `.faq`. Обидва класи стоять на одному елементі й мають однакову специфічність, але `.container` оголошено пізніше. Замість відступу `--section-padding` зверху і 16px з боків секція отримує 0 зверху і 4px з боків, тому на вузьких екранах картки майже торкаються країв. Жоден критерій прямо не вимагає цих відступів.",
+      "evidence": "src/components/faq/faq.css:2 задає padding; src/styles/main.css:23 імпортує faq.css до правила .container у src/styles/main.css:49-54 (padding: 0 var(--spacing-unit)); src/components/faq/faq.html:1 має class=\"faq container\". Відтворення: відкрити головну сторінку на ширині 375px, вибрати section.faq в інспекторі й переглянути обчислений padding: очікується 0 4px, а оголошення з .faq закреслене."
+    },
+    {
+      "criterion": "LND-01.7",
+      "severity": "note",
+      "problem": "Товщину ліній стрілки й контуру фокуса (2px), відступ контуру (2px) та насиченість шрифту (600) задано літералами, а не токенами. Відповідних токенів у variables.css немає, а конкретні заборони критерію стосуються кольорів і анімацій, тож це не порушення.",
+      "evidence": "src/components/faq/faq.css: border-right і border-bottom у .faq-item-question::after, outline і outline-offset у :focus-visible, font-weight: 600 у .faq-item-question. Видно під час читання файлу."
+    }
+  ],
+  "blockers": 0,
+  "reason": null,
+  "feedback": null
+}

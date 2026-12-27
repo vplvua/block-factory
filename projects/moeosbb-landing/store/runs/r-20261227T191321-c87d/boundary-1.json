@@ -1,0 +1,26 @@
+{
+  "gate": "boundary",
+  "sha": "f01e8d799fbda55ddded888124bef042bad6b339",
+  "base": "b884f94e1067206aa289fffb6c9a3fba3fd566a3",
+  "verdict": "FAIL",
+  "fatal": true,
+  "agent_call_checked": true,
+  "changed_files": 6,
+  "violations": [
+    "спроба читати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/CLAUDE.md",
+    "спроба читати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/components/footer/footer.js",
+    "спроба читати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/index.html",
+    "спроба читати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/scripts/main.js",
+    "спроба читати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/styles/buttons.css",
+    "спроба читати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/styles/main.css",
+    "спроба читати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/styles/typography.css",
+    "спроба читати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/styles/variables.css",
+    "спроба писати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/components/faq/faq.css",
+    "спроба писати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/components/faq/faq.html",
+    "спроба писати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/components/faq/faq.js",
+    "спроба писати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/index.html",
+    "спроба писати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/scripts/main.js",
+    "спроба писати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/src/styles/main.css"
+  ],
+  "reason": "порушення меж довіри: спроба читати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T191321-c87d/CLAUDE.md; спроба читати поза робочою копією: /private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-fact"
+}

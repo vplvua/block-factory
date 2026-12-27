@@ -3,7 +3,7 @@
 // налаштувань користувача. Вартість і перелік прочитаних файлів беруться
 // з потоку подій самого CLI, а не зі слів моделі.
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
 import { relative } from "node:path";
 
 export function callAgent({ cwd, prompt, model, maxCostUsd, timeoutMs, tools, transcriptPath }) {
@@ -27,6 +27,7 @@ export function callAgent({ cwd, prompt, model, maxCostUsd, timeoutMs, tools, tr
   );
   if (transcriptPath) writeFileSync(transcriptPath, result.stdout ?? "");
 
+  const roots = [...new Set([cwd, realpathSync(cwd)])];
   const filesRead = new Set();
   const filesWritten = new Set();
   let final = null;
@@ -44,7 +45,10 @@ export function callAgent({ cwd, prompt, model, maxCostUsd, timeoutMs, tools, tr
       if (block.type !== "tool_use") continue;
       const path = block.input?.file_path ?? block.input?.path;
       if (!path) continue;
-      const shown = relative(cwd, path).startsWith("..") ? path : relative(cwd, path) || ".";
+      // Тимчасова тека може бути посиланням (/var → /private/var на macOS):
+      // шлях порівнюється і з наданим коренем, і з його справжнім.
+      const inside = roots.map((root) => relative(root, path)).find((rel) => !rel.startsWith(".."));
+      const shown = inside === undefined ? path : inside || ".";
       if (block.name === "Read") filesRead.add(shown);
       if (block.name === "Edit" || block.name === "Write") filesWritten.add(shown);
     }

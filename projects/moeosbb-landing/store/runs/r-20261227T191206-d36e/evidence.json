@@ -1,0 +1,80 @@
+{
+  "run_id": "r-20261227T191206-d36e",
+  "task": "LND-01",
+  "status": "ACCEPTED",
+  "sha": "f4775b5f502186cd8369cba742154b5d372d9f3b",
+  "req_hash": "87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add",
+  "rules_hash": "f0ad2cda0620b8e7740fa3dadcdbdcd44efd1cb7fe94c2be78dd617db5c1e65a",
+  "candidate": "наданий людиною",
+  "cost_usd": 0.20519779999999999,
+  "calls": [
+    {
+      "role": "reviewer",
+      "model": "claude-opus-5-6",
+      "cost_usd": 0.20519779999999999,
+      "seq": 72
+    }
+  ],
+  "files": [
+    {
+      "name": "boundary-1.json",
+      "sha256": "758266b3e386e1140b38cc06b531ef49499f087fcb3a036505e36a13db966b78",
+      "bytes": 262
+    },
+    {
+      "name": "classify-1.json",
+      "sha256": "f3510049df9a6b4c79e4f58fd4a2f9a6e276752b38f3f35d4062e66398ea77c2",
+      "bytes": 886
+    },
+    {
+      "name": "faq-1-1200.png",
+      "sha256": "15916cccfb8925bd3031f9e399d9042b07931ac67d0638967f942e2e3f905afb",
+      "bytes": 67475
+    },
+    {
+      "name": "faq-1-375.png",
+      "sha256": "c9b44599117f1719982015cbe7b5d44e5b88c0712ca519ef8f8d46ba20bd91ed",
+      "bytes": 58797
+    },
+    {
+      "name": "handoff.md",
+      "sha256": "799808e0fafee07805d72cac602570610e32f79cc162725a03c0e7d0e38c54a5",
+      "bytes": 2507
+    },
+    {
+      "name": "holdout-1.json",
+      "sha256": "59201bb6237d2ff59c98a7bb735045b8c9675c4a67792fdc65e295df4e962c62",
+      "bytes": 634
+    },
+    {
+      "name": "preflight.json",
+      "sha256": "4e2545c6a0a5e2832789bc92c1d5f3e264aae784149f0b6907a6bcb200d44553",
+      "bytes": 194
+    },
+    {
+      "name": "public-1.json",
+      "sha256": "aa859023331b63eee93617ca365e8b7d1072bb2b37658e4b5983e23f36bdafcf",
+      "bytes": 1025
+    },
+    {
+      "name": "review-1.json",
+      "sha256": "1096911a39b5ed693bf14aa99475857db1b8410fbdd89a94b06eb0028816c78c",
+      "bytes": 1405
+    },
+    {
+      "name": "review-1.prompt.md",
+      "sha256": "e6bc3750bbfbfd02a4e14750c0c603fea10a6fcab4090ee750033a4ab76c4aa3",
+      "bytes": 18005
+    },
+    {
+      "name": "rollback-1.json",
+      "sha256": "092a65a998cc64d5c517b236b87637de9a0fd229f50a2501192ae515a20d8cfb",
+      "bytes": 300
+    },
+    {
+      "name": "spec.json",
+      "sha256": "cd5a57fb8af67771b26981642701cad94c327ba24b2919ca7644729495f4c76e",
+      "bytes": 197
+    }
+  ]
+}

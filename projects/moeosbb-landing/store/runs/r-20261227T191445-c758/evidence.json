@@ -1,0 +1,91 @@
+{
+  "run_id": "r-20261227T191445-c758",
+  "task": "LND-01",
+  "status": "ACCEPTED",
+  "sha": "51abed94e4ccec53584ba8c351e0734811e57de0",
+  "req_hash": "87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add",
+  "rules_hash": "233f99c4f3de99a5dc396db72d6827189f286f2441b73a5c031115167cc798dc",
+  "candidate": "створений виконавцем",
+  "cost_usd": 0.3487751,
+  "calls": [
+    {
+      "role": "executor",
+      "model": "claude-sonnet-5-6",
+      "cost_usd": 0.1479695,
+      "seq": 86
+    },
+    {
+      "role": "reviewer",
+      "model": "claude-opus-5-6",
+      "cost_usd": 0.20080560000000003,
+      "seq": 93
+    }
+  ],
+  "files": [
+    {
+      "name": "boundary-1.json",
+      "sha256": "0c647aa77c2b04965e76f6695b878a83c845850f956dffd7b0e1c9183844ab8f",
+      "bytes": 261
+    },
+    {
+      "name": "classify-1.json",
+      "sha256": "ab07cde8d2892077c530aca2a7deb59ae213f600451c6d01f332ec7f99c68b59",
+      "bytes": 886
+    },
+    {
+      "name": "faq-1-1200.png",
+      "sha256": "40cd56abbfd3bb9533b36f267efa5bebfc613687c2fecb9c0fc13b0b55945a3d",
+      "bytes": 64311
+    },
+    {
+      "name": "faq-1-375.png",
+      "sha256": "06a2c819ee90d186df7f58a752265f7541bb5412bb094832e625a25f0140d813",
+      "bytes": 61435
+    },
+    {
+      "name": "handoff.md",
+      "sha256": "0b42875b9e600cdcb4e087a4caf853079ae1ba1adf14bb643c1e0f33986c982e",
+      "bytes": 3202
+    },
+    {
+      "name": "holdout-1.json",
+      "sha256": "d954c0eeea0392296d8d6afe23f686771a479edb4c38cdbeecdebd1209406f9b",
+      "bytes": 634
+    },
+    {
+      "name": "implement-1.json",
+      "sha256": "0788367c67abae4ff3ff264d49afda641d3ccacc049bf8f4c4faba59422f586c",
+      "bytes": 2084
+    },
+    {
+      "name": "preflight.json",
+      "sha256": "4e2545c6a0a5e2832789bc92c1d5f3e264aae784149f0b6907a6bcb200d44553",
+      "bytes": 194
+    },
+    {
+      "name": "public-1.json",
+      "sha256": "dea456e07c0b0385583c38ee03321ee4ff960905098ec02718cf36e9ac22dc89",
+      "bytes": 1025
+    },
+    {
+      "name": "review-1.json",
+      "sha256": "87992823fc8264b3692e3b0f85a038ca5f90657746682429f3c921166d2f0b8b",
+      "bytes": 2407
+    },
+    {
+      "name": "review-1.prompt.md",
+      "sha256": "d50b38a0cdbd54a71c87402e21cb71caeffdd40d001cf48e864a7d7f1f3f89e7",
+      "bytes": 17810
+    },
+    {
+      "name": "rollback-1.json",
+      "sha256": "ac297cf7e5cb811f49d8f0daad1a9e20a22352a37df5b70eba25ca554af89d59",
+      "bytes": 300
+    },
+    {
+      "name": "spec.json",
+      "sha256": "cd5a57fb8af67771b26981642701cad94c327ba24b2919ca7644729495f4c76e",
+      "bytes": 197
+    }
+  ]
+}

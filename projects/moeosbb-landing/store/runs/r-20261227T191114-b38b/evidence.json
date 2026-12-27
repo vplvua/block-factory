@@ -1,0 +1,58 @@
+{
+  "run_id": "r-20261227T191114-b38b",
+  "task": "LND-01",
+  "status": "REJECTED",
+  "sha": "218318e80f567762d48c63722cf7c7d0b4d952e2",
+  "req_hash": "87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add",
+  "rules_hash": "f0ad2cda0620b8e7740fa3dadcdbdcd44efd1cb7fe94c2be78dd617db5c1e65a",
+  "candidate": "наданий людиною",
+  "cost_usd": 0,
+  "calls": [],
+  "files": [
+    {
+      "name": "boundary-1.json",
+      "sha256": "41a57f32e02ff8b6b1cee4d1db2768947aee1334a25d76093031ea0c029dc55d",
+      "bytes": 262
+    },
+    {
+      "name": "classify-1.json",
+      "sha256": "44b23e3b36f471879220c61f749e13ea8924f62a35f9c3584a071d06cca11732",
+      "bytes": 886
+    },
+    {
+      "name": "faq-1-1200.png",
+      "sha256": "15916cccfb8925bd3031f9e399d9042b07931ac67d0638967f942e2e3f905afb",
+      "bytes": 67475
+    },
+    {
+      "name": "faq-1-375.png",
+      "sha256": "c9b44599117f1719982015cbe7b5d44e5b88c0712ca519ef8f8d46ba20bd91ed",
+      "bytes": 58797
+    },
+    {
+      "name": "handoff.md",
+      "sha256": "95ccf1a955a1c69a25125a74d76ac95c19b09362b1e40efb2f24d2369eff72fa",
+      "bytes": 1250
+    },
+    {
+      "name": "holdout-1.json",
+      "sha256": "9ab28992117933e3d299c5c25d926cd8a00992056d86e3f93088bb0e508d5c49",
+      "bytes": 793
+    },
+    {
+      "name": "preflight.json",
+      "sha256": "4e2545c6a0a5e2832789bc92c1d5f3e264aae784149f0b6907a6bcb200d44553",
+      "bytes": 194
+    },
+    {
+      "name": "public-1.json",
+      "sha256": "d17140df8e1168bf615395d6359e502ed21d7c1f07a1604e077ae317f02adcbb",
+      "bytes": 1025
+    },
+    {
+      "name": "spec.json",
+      "sha256": "cd5a57fb8af67771b26981642701cad94c327ba24b2919ca7644729495f4c76e",
+      "bytes": 197
+    }
+  ]
+}
