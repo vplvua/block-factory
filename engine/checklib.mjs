@@ -1,0 +1,175 @@
+// Спільний запуск наборів перевірок (public і holdout) проти кандидата.
+// Перевіряється не робоча тека виконавця, а знімок конкретного SHA:
+// він розгортається в окрему теку, збирається і віддається локальним
+// сервером в ізольований браузер.
+// Коди виходу: 0 пройдено, 1 відхилено за правилом, 2 збій середовища.
+import { spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { extname, join, normalize } from "node:path";
+import { pathToFileURL } from "node:url";
+import { requirementDir } from "./requirement.mjs";
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
+  ".ico": "image/x-icon",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+};
+
+function prepareBuild(worktree, sha, target) {
+  const dir = join(tmpdir(), "block-factory", "build", sha);
+  const marker = join(dir, ".factory-build.json");
+  if (existsSync(marker)) return { dir, ...JSON.parse(readFileSync(marker, "utf8")) };
+  mkdirSync(dir, { recursive: true });
+  const archive = spawnSync("git", ["-C", worktree, "archive", sha], { maxBuffer: 1024 ** 3 });
+  if (archive.status !== 0) return { dir, ok: false, log: "git archive не вдався" };
+  spawnSync("tar", ["-x", "-C", dir], { input: archive.stdout });
+  if (!existsSync(join(dir, "node_modules"))) symlinkSync(join(target, "node_modules"), join(dir, "node_modules"));
+  const build = spawnSync("npm", ["run", "build"], { cwd: dir, encoding: "utf8", timeout: 180000 });
+  const result = {
+    ok: build.status === 0 && existsSync(join(dir, "dist", "index.html")),
+    log: `${build.stdout ?? ""}${build.stderr ?? ""}`.slice(-1500),
+  };
+  writeFileSync(marker, JSON.stringify(result));
+  return { dir, ...result };
+}
+
+function serveDir(root) {
+  const server = createServer((request, response) => {
+    const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname));
+    const file = join(root, path === "/" ? "index.html" : path);
+    if (!file.startsWith(root) || !existsSync(file) || !statSync(file).isFile()) {
+      response.writeHead(404);
+      return response.end();
+    }
+    response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
+    response.end(readFileSync(file));
+  });
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
+}
+
+// Хеш набору перевірок: у звіті видно, якими саме правилами судили.
+function checksHash(dir) {
+  const hash = createHash("sha256");
+  for (const name of readdirSync(dir).sort()) {
+    hash.update(name + "\0").update(readFileSync(join(dir, name))).update("\0");
+  }
+  return hash.digest("hex");
+}
+
+export async function runChecks(kind) {
+  const env = process.env;
+  const worktree = env.FACTORY_WORKTREE;
+  const sha = env.FACTORY_CANDIDATE;
+  const reportPath = env.FACTORY_REPORT;
+  const checksDir = join(env.FACTORY_CONTROL, "checks", kind);
+  const secret = kind === "holdout";
+
+  const finish = (code, report) => {
+    writeFileSync(reportPath, JSON.stringify({ gate: kind, sha, ...report }, null, 2) + "\n");
+    process.exit(code);
+  };
+  if (!sha || !worktree || !existsSync(worktree) || !existsSync(checksDir)) {
+    finish(2, { verdict: "ERROR", reason: "немає кандидата, робочої копії або набору перевірок" });
+  }
+
+  const git = (...args) => spawnSync("git", ["-C", worktree, ...args], { encoding: "utf8" });
+  const base = git("merge-base", sha, env.FACTORY_BASE_REF).stdout.trim();
+  const build = prepareBuild(worktree, sha, env.FACTORY_TARGET);
+  const reqDir = requirementDir(env.FACTORY_CONTROL, env.FACTORY_TASK);
+  const content = JSON.parse(readFileSync(join(reqDir, "content.json"), "utf8"));
+
+  let server = null;
+  let browser = null;
+  const pages = [];
+  try {
+    if (build.ok) {
+      const { chromium } = await import("playwright");
+      server = await serveDir(join(build.dir, "dist"));
+      browser = await chromium.launch();
+    }
+  } catch (error) {
+    finish(2, { verdict: "ERROR", reason: `браузер не запустився: ${error.message}`.slice(0, 280) });
+  }
+
+  const ctx = {
+    sha,
+    base,
+    build,
+    content,
+    git,
+    readFile: (path) => {
+      const file = join(build.dir, path);
+      return existsSync(file) ? readFileSync(file, "utf8") : null;
+    },
+    // Сторінка зібраного кандидата на заданій ширині, з уже завантаженим блоком.
+    open: async (width, selector) => {
+      if (!build.ok) throw new Error("збірка кандидата не вдалась");
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      pages.push(page);
+      await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+      await page.waitForSelector(selector, { state: "attached", timeout: 8000 });
+      await page.waitForTimeout(400);
+      return page;
+    },
+    saveScreenshot: async (page, selector, name) => {
+      await page.locator(selector).screenshot({ path: join(env.FACTORY_RUN_DIR, name) });
+    },
+    attempt: env.FACTORY_ATTEMPT,
+  };
+
+  const results = [];
+  for (const file of readdirSync(checksDir).filter((name) => name.endsWith(".mjs")).sort()) {
+    const id = `${kind}/${file.replace(/\.mjs$/, "")}`;
+    const module = await import(pathToFileURL(join(checksDir, file)).href);
+    let outcome;
+    try {
+      outcome = await module.default(ctx);
+    } catch (error) {
+      outcome = { pass: false, message: `перевірка не змогла відпрацювати: ${error.message}`.slice(0, 300) };
+    }
+    const entry = { id, pass: Boolean(outcome.pass) };
+    // Для holdout у звіт і до виконавця йде лише клас помилки, без подробиць.
+    if (!entry.pass) {
+      if (secret) entry.class = module.errorClass ?? "holdout";
+      else entry.message = outcome.message;
+    }
+    results.push(entry);
+  }
+  for (const page of pages) await page.close().catch(() => {});
+  await browser?.close();
+  server?.close();
+
+  const failed = results.filter((entry) => !entry.pass);
+  const feedback = secret
+    ? `закриті перевірки не пройдено; класи помилок: ${[...new Set(failed.map((entry) => entry.class))].join(", ")}`
+    : failed.map((entry) => `${entry.id}: ${entry.message}`).join("\n");
+  finish(failed.length ? 1 : 0, {
+    base,
+    checks_hash: checksHash(checksDir),
+    verdict: failed.length ? "FAIL" : "PASS",
+    passed: results.length - failed.length,
+    total: results.length,
+    checks: results,
+    reason: failed.length ? `${kind}: не пройдено ${failed.length} з ${results.length}` : null,
+    feedback: failed.length ? feedback : null,
+  });
+}

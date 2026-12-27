@@ -1,3 +1,4 @@
 {
-  "implement": { "ladder": ["sonnet", "opus"] }
+  "implement": { "ladder": ["sonnet", "opus"] },
+  "review": { "model": "opus" }
 }

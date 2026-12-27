@@ -3,7 +3,7 @@
 // лише за кодом виходу gate та наявністю його звіту. Весь стан запуску
 // живе в журналі, тому перерваний запуск можна продовжити без чату.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -21,11 +21,13 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const GATES = {
   preflight: "gates/preflight.mjs",
   spec: "gates/spec.mjs",
+  public: "gates/public.mjs",
+  holdout: "gates/holdout.mjs",
 };
 // Кроки, де працює модель. Усе інше в конвеєрі є детермінованим gate.
-const WORK = new Set(["implement"]);
 const FINAL = new Set(["ACCEPTED", "REJECTED", "NOT_EARNED", "ERROR"]);
 const EXECUTOR_TOOLS = ["Read", "Edit", "Write", "Glob", "Grep"];
+const REVIEWER_TOOLS = ["Read", "Glob", "Grep"];
 
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
@@ -57,14 +59,14 @@ function newRunId() {
 
 const git = (cwd, ...args) => spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
 
-function execute(project, store, runId, task) {
+function execute(project, store, runId, task, candidateRef = null) {
   const runDir = join(project.storeDir, "runs", runId);
   mkdirSync(runDir, { recursive: true });
   const history = store.read().filter((event) => event.run_id === runId);
   // Завершені операції за ключем: при відновленні вони не повторюються.
   const done = new Map(
     history
-      .filter((event) => event.op && ["gate.passed", "gate.failed", "call.finished"].includes(event.event))
+      .filter((event) => event.op && ["gate.passed", "gate.failed", "call.finished", "candidate.provided"].includes(event.event))
       .map((event) => [event.op, event]),
   );
   const startedAt = history.length ? Date.parse(history[0].ts) : Date.now();
@@ -73,6 +75,9 @@ function execute(project, store, runId, task) {
     sha: history.findLast((event) => event.sha)?.sha,
     reqHash: history.findLast((event) => event.req_hash)?.req_hash,
   };
+  // Запуск із наданим ззовні кандидатом: виконавець не викликається,
+  // кандидат проходить ті самі gates. Так перевіряється відомий дефект.
+  const external = Boolean(candidateRef) || history.some((event) => event.event === "candidate.provided");
   const worktree = join(project.worktrees, runId);
   const branch = `factory/${task}/${runId}`;
 
@@ -160,14 +165,14 @@ function execute(project, store, runId, task) {
     return { kind: "error", base, report };
   }
 
-  function prepareWorktree() {
+  function prepareWorktree(startSha = state.sha) {
     if (!existsSync(worktree)) {
       mkdirSync(project.worktrees, { recursive: true });
       git(project.target, "worktree", "prune");
       const exists = git(project.target, "rev-parse", "--verify", branch).status === 0;
       const added = exists
         ? git(project.target, "worktree", "add", worktree, branch)
-        : git(project.target, "worktree", "add", "-b", branch, worktree, state.sha);
+        : git(project.target, "worktree", "add", "-b", branch, worktree, startSha);
       if (added.status !== 0) throw new Error(`не вдалося створити робочу копію: ${added.stderr.trim()}`);
     }
     // Незакомічені залишки перерваної спроби відкидаємо.
@@ -199,6 +204,14 @@ function execute(project, store, runId, task) {
     const op = `implement:${attempt}`;
     if (done.has(op)) {
       state.sha = done.get(op).sha;
+      return { kind: "pass" };
+    }
+    if (external) {
+      const resolved = git(project.target, "rev-parse", "--verify", `${candidateRef}^{commit}`);
+      if (resolved.status !== 0) throw new Error(`кандидата ${candidateRef} не знайдено в target`);
+      prepareWorktree(resolved.stdout.trim());
+      state.sha = resolved.stdout.trim();
+      log({ role: "human", stage: "implement", attempt, op, event: "candidate.provided", note: `кандидат ${candidateRef}` });
       return { kind: "pass" };
     }
     const reason = limitReached();
@@ -238,6 +251,13 @@ function execute(project, store, runId, task) {
       return { kind: "paused", note: `виклик виконавця не вдався: ${call.error}` };
     }
 
+    // Виконавець не має інструмента видалення, тому порожній файл
+    // контролер трактує як прохання його видалити.
+    const touched = git(worktree, "ls-files", "--modified", "--others", "--exclude-standard").stdout;
+    for (const file of touched.split("\n").filter(Boolean)) {
+      const path = join(worktree, file);
+      if (existsSync(path) && statSync(path).size === 0) unlinkSync(path);
+    }
     // Коміт робить контролер: виконавець не має доступу до git.
     git(worktree, "add", "-A");
     const empty = git(worktree, "diff", "--cached", "--quiet").status === 0;
@@ -258,6 +278,99 @@ function execute(project, store, runId, task) {
       note: `ходів ${call.turns}, прочитано файлів ${call.filesRead.length}, змінено ${call.filesWritten.length}${empty ? "; змін немає" : ""}`,
     });
     return empty ? { kind: "fail", report: { reason: "виконавець нічого не змінив" } } : { kind: "pass" };
+  }
+
+  // Незалежний рецензент: окрема сесія, інша модель, лише читання.
+  // На вхід отримує вимогу і патч, без історії виконавця. Модель лише
+  // пропонує зауваження; чи блокують вони приймання, вирішує код нижче.
+  function review(attempt) {
+    const op = `review:${attempt}`;
+    const reportPath = join(runDir, `review-${attempt}.json`);
+    if (done.has(op)) {
+      return { kind: done.get(op).event === "gate.passed" ? "pass" : "fail", report: readJson(reportPath) };
+    }
+    const reason = limitReached();
+    if (reason) return { kind: "paused", note: reason };
+
+    const dir = requirementDir(project.controlDir, task);
+    const base = git(worktree, "merge-base", state.sha, project.baseRef).stdout.trim();
+    const prompt = [
+      readFileSync(join(project.controlDir, "review-brief.md"), "utf8"),
+      "=== ВИМОГА ===",
+      readFileSync(join(dir, "requirement.md"), "utf8"),
+      "=== ЗМІСТ (content.json) ===",
+      readFileSync(join(dir, "content.json"), "utf8"),
+      `=== ПАТЧ ${base.slice(0, 10)}..${state.sha.slice(0, 10)} ===`,
+      git(worktree, "diff", `${base}..${state.sha}`).stdout,
+    ].join("\n\n");
+    writeFileSync(join(runDir, `review-${attempt}.prompt.md`), prompt);
+
+    const model = project.routing.review.model;
+    const perCall = project.limits.perCall.review;
+    const budget = Math.min(perCall.maxCostUsd, project.limits.maxCostUsd - spent);
+    const who = { role: "reviewer", stage: "review", attempt };
+    log({ ...who, event: "call.started", model, note: `ліміт виклику $${budget.toFixed(2)}` });
+    const call = callAgent({
+      cwd: worktree,
+      prompt,
+      model,
+      maxCostUsd: budget,
+      timeoutMs: perCall.timeoutMinutes * 60000,
+      tools: REVIEWER_TOOLS,
+      transcriptPath: join(runDir, `review-${attempt}.transcript.jsonl`),
+    });
+    spent += call.costUsd;
+    const measured = { ...who, model: call.model, cost_usd: call.costUsd, duration_ms: call.durationMs };
+    if (!call.ok) {
+      log({ ...measured, event: "call.failed", note: call.error });
+      return { kind: "paused", note: `виклик рецензента не вдався: ${call.error}` };
+    }
+    log({ ...measured, event: "call.finished", note: `ходів ${call.turns}, прочитано файлів ${call.filesRead.length}` });
+
+    let findings = null;
+    try {
+      const text = call.resultText;
+      findings = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)).findings;
+    } catch {}
+    if (!Array.isArray(findings)) {
+      return { kind: "paused", note: "рецензент не повернув зауваження у форматі JSON" };
+    }
+    // Блокує лише зауваження до наявного критерію з конкретним доказом.
+    const criteria = Object.keys(readJson(join(dir, "requirement.json")).criteria);
+    const blockers = findings.filter(
+      (finding) =>
+        finding.severity === "blocker" &&
+        criteria.includes(finding.criterion) &&
+        String(finding.evidence ?? "").trim().length > 0,
+    );
+    const pass = blockers.length === 0;
+    const reasonText = pass ? null : `рецензент: блокерів ${blockers.length}`;
+    const report = {
+      gate: "review",
+      attempt,
+      sha: state.sha,
+      model: call.model,
+      files_read: call.filesRead,
+      verdict: pass ? "PASS" : "FAIL",
+      findings,
+      blockers: blockers.length,
+      reason: reasonText,
+      feedback: pass
+        ? null
+        : blockers.map((f) => `${f.criterion}: ${f.problem} Доказ: ${f.evidence}`).join("\n"),
+    };
+    writeFileSync(reportPath, JSON.stringify(report, null, 2) + "\n");
+    log({
+      role: "controller",
+      stage: "review",
+      op,
+      attempt,
+      exit_code: pass ? 0 : 1,
+      event: pass ? "gate.passed" : "gate.failed",
+      status: pass ? "REVIEW_PASSED" : "REVIEW_FAILED",
+      note: reasonText ?? `зауважень ${findings.length}, блокерів 0`,
+    });
+    return { kind: pass ? "pass" : "fail", report };
   }
 
   // Спільна реакція на результат кроку. Повертає true, якщо запуск завершено.
@@ -288,10 +401,16 @@ function execute(project, store, runId, task) {
 
   let feedback = null;
   let failedAt = null;
-  for (let attempt = 1; attempt <= project.limits.maxAttempts; attempt += 1) {
+  const maxAttempts = external ? 1 : project.limits.maxAttempts;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     failedAt = null;
     for (const step of project.pipeline.attempt) {
-      const outcome = WORK.has(step) ? implement(attempt, feedback) : gate(step, attempt);
+      const outcome =
+        step === "implement"
+          ? implement(attempt, feedback)
+          : step === "review"
+            ? review(attempt)
+            : gate(step, attempt);
       if (stops(step, outcome)) return;
       if (outcome.kind === "fail") {
         failedAt = step;
@@ -304,13 +423,15 @@ function execute(project, store, runId, task) {
   }
   end("REJECTED", {
     stage: failedAt,
-    note: `вичерпано спроби (${project.limits.maxAttempts}); останню відхилив "${failedAt}"`,
+    note: external
+      ? `наданого кандидата відхилив "${failedAt}"`
+      : `вичерпано спроби (${maxAttempts}); останню відхилив "${failedAt}"`,
   });
 }
 
-function run(projectName, task) {
+function run(projectName, task, candidateRef) {
   const project = loadProject(projectName);
-  execute(project, openStore(project.storeDir), newRunId(), task);
+  execute(project, openStore(project.storeDir), newRunId(), task, candidateRef);
 }
 
 function resume(projectName, runId) {
@@ -362,7 +483,7 @@ const flag = (name) => {
 };
 
 try {
-  if (command === "run" && projectName && flag("task")) run(projectName, flag("task"));
+  if (command === "run" && projectName && flag("task")) run(projectName, flag("task"), flag("candidate"));
   else if (command === "resume" && projectName && flag("run")) resume(projectName, flag("run"));
   else if (command === "approve" && projectName && flag("task") && flag("by")) {
     approve(projectName, flag("task"), flag("by"));
@@ -375,7 +496,7 @@ try {
     console.log(
       [
         "Використання:",
-        "  node engine/factory.mjs run <project> --task <ID>",
+        "  node engine/factory.mjs run <project> --task <ID> [--candidate <git-ref>]",
         "  node engine/factory.mjs resume <project> --run <ID запуску>",
         "  node engine/factory.mjs approve <project> --task <ID> --by <імʼя>",
         "  node engine/factory.mjs serve <project> [--port 4173]",

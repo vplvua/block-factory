@@ -10,5 +10,8 @@
   "scripts": {
     "factory": "node engine/factory.mjs"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
 }

@@ -60,6 +60,7 @@ export function callAgent({ cwd, prompt, model, maxCostUsd, timeoutMs, tools, tr
     costKnown: typeof final?.total_cost_usd === "number",
     model: Object.keys(final?.modelUsage ?? {}).join(",") || model,
     turns: final?.num_turns ?? null,
+    resultText: String(final?.result ?? ""),
     durationMs: Date.now() - started,
     filesRead: [...filesRead].sort(),
     filesWritten: [...filesWritten].sort(),
