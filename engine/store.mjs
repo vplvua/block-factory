@@ -1,6 +1,6 @@
 // Store: append-only журнал подій. Кожен запис містить хеш попереднього,
 // тому переписати історію непомітно неможливо.
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
@@ -69,7 +69,32 @@ export function openStore(storeDir) {
     return { ok: true, count: events.length, brokenAt: null, head: prev };
   }
 
+  // Журнал можуть дописувати два процеси одразу (запуск і дія людини з
+  // панелі). Замок через атомарне створення теки не дає їм розірвати ланцюжок.
+  function locked(action) {
+    const lock = join(storeDir, ".lock");
+    const deadline = Date.now() + 15000;
+    for (;;) {
+      try {
+        mkdirSync(lock);
+        break;
+      } catch {
+        if (Date.now() > deadline) throw new Error("журнал зайнятий іншим процесом довше 15 с");
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      }
+    }
+    try {
+      return action();
+    } finally {
+      rmdirSync(lock);
+    }
+  }
+
   function append(fields) {
+    return locked(() => appendUnlocked(fields));
+  }
+
+  function appendUnlocked(fields) {
     for (const key of Object.keys(fields)) {
       if (!ALLOWED.has(key)) throw new Error(`Поле "${key}" не дозволене в журналі`);
     }

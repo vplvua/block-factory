@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Панель фабрики</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --card: #fff; --text: #1b1f24; --muted: #667085; --soft: #eef0f3;
+    --line: #e3e6ea; --ok: #18794e; --bad: #c0362c; --warn: #a15c07; --info: #2f5fd0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171a; --card: #1d2125; --text: #e8eaed; --muted: #98a2b3; --soft: #262b30;
+      --line: #2c3238; --ok: #4cc38a; --bad: #f2766b; --warn: #e0a34a; --info: #7ea4f5;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+  h1 { margin: 0; font-size: 22px; }
+  h2 { margin: 0 0 10px; font-size: 16px; }
+  h3 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  p { margin: 0 0 8px; }
+  a { color: var(--info); }
+  .muted { color: var(--muted); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .error { color: var(--bad); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .spread { justify-content: space-between; }
+  header.top { display: grid; gap: 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  .chain { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+  .chain.ok { border-left: 4px solid var(--ok); } .chain.bad { border-left: 4px solid var(--bad); }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .tab { padding: 8px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0;
+    background: none; cursor: pointer; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .tab.active { background: var(--card); border-color: var(--line); color: var(--text); font-weight: 600; margin-bottom: -1px; }
+  .tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .badge { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
+  .s-pass { color: var(--ok); } .s-fail { color: var(--bad); }
+  .s-error, .s-missing, .s-paused { color: var(--warn); } .s-running { color: var(--info); } .s-skipped { color: var(--muted); }
+  .need { border-left: 4px solid var(--warn); }
+  .need.calm { border-left-color: var(--ok); }
+  .need li { margin: 8px 0; }
+  .need ul { margin: 0; padding-left: 18px; }
+  details.run { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
+  details.run > summary { cursor: pointer; padding: 10px 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  details.run > .inner { padding: 4px 14px 14px; border-top: 1px solid var(--line); }
+  details.plain { border-top: 1px solid var(--line); }
+  details.plain > summary { cursor: pointer; padding: 8px 0; color: var(--muted); }
+  .path { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; margin: 12px 0; }
+  .group { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px 10px; }
+  .group > span { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .steps { display: flex; align-items: center; flex-wrap: wrap; row-gap: 6px; }
+  .step { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card); cursor: pointer; font: inherit; color: inherit; }
+  .step i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 12px; font-weight: 700; color: #fff; background: var(--muted); }
+  .step.s-pass i { background: var(--ok); } .step.s-fail i { background: var(--bad); }
+  .step.s-error i, .step.s-missing i, .step.s-paused i { background: var(--warn); } .step.s-running i { background: var(--info); }
+  .step.s-skipped { opacity: .55; }
+  .step.selected { outline: 2px solid var(--info); outline-offset: 1px; }
+  .step.stop { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px currentColor; }
+  .arrow { width: 14px; height: 1px; background: var(--line); flex: none; }
+  .panel { background: var(--soft); border-radius: 10px; padding: 12px 14px; }
+  .panel h3:first-child { margin-top: 0; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 8px; }
+  th, td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td.wrap { white-space: pre-line; min-width: 220px; }
+  pre { white-space: pre-wrap; margin: 0; font: inherit; }
+  input, textarea, button, select { font: inherit; color: inherit; }
+  input, textarea, select { padding: 7px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  textarea, .wide { width: 100%; }
+  textarea { resize: vertical; }
+  textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  button { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  button.primary { background: var(--info); border-color: var(--info); color: #fff; font-weight: 600; }
+  button.danger { border-color: var(--bad); color: var(--bad); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .item { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .item-head { display: flex; gap: 8px; } .item-head input { flex: 1; }
+  .shots { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  .shots a { display: grid; gap: 4px; text-decoration: none; }
+  .shots img { max-height: 240px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .jobs { border-left: 4px solid var(--info); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div class="row spread">
+      <h1>Панель фабрики</h1>
+      <div class="row">
+        <label class="muted" for="project-select">Проєкт</label>
+        <select id="project-select"></select>
+        <span id="who-box" class="row" hidden>
+          <label class="muted" for="who">Хто діє</label>
+          <input id="who" placeholder="імʼя для журналу">
+        </span>
+      </div>
+    </div>
+    <div class="muted"><span id="mode"></span> · зібрано <span id="built"></span></div>
+  </header>
+  <div id="chain" class="chain"></div>
+  <div id="jobs"></div>
+  <nav class="tabs" id="tabs"></nav>
+  <div id="view" style="display:grid;gap:16px"></div>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+  const data = JSON.parse(document.getElementById("data").textContent);
+  const live = data.live;
+
+  // ---------- дрібні помічники ----------
+  const el = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text !== undefined && text !== null) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+  const add = (parent, ...children) => { parent.append(...children.filter((child) => child !== null && child !== undefined)); return parent; };
+  const time = (iso) => new Date(iso).toLocaleString("uk-UA");
+  const clock = (iso) => new Date(iso).toLocaleTimeString("uk-UA");
+  const money = (value) => "$" + Number(value || 0).toFixed(4);
+  const short = (hash, size = 10) => (hash ? String(hash).slice(0, size) : "");
+  const table = (headers, rows) => {
+    const node = el("table");
+    const head = el("tr");
+    headers.forEach((name) => head.append(el("th", name)));
+    node.append(head);
+    for (const cells of rows) {
+      const row = el("tr");
+      for (const cell of cells) {
+        if (cell instanceof Node) { const td = el("td"); td.append(cell); row.append(td); }
+        else if (cell && typeof cell === "object") row.append(el("td", cell.text, cell.cls));
+        else row.append(el("td", cell === undefined || cell === null ? "" : String(cell)));
+      }
+      node.append(row);
+    }
+    const box = el("div", null, "scroll");
+    box.append(node);
+    return box;
+  };
+  const card = (title, ...children) => {
+    const node = el("section", null, "card");
+    if (title) node.append(el("h2", title));
+    return add(node, ...children);
+  };
+  const STATUS_CLASS = {
+    ACCEPTED: "s-pass", REJECTED: "s-fail", ERROR: "s-error", NOT_EARNED: "s-missing", AWAITING_HUMAN: "s-paused",
+    PASS: "s-pass", FAIL: "s-fail", REGRESSION_PASSED: "s-pass", REGRESSION_FAILED: "s-fail", PROBE_PASSED: "s-pass", PROBE_FAILED: "s-fail",
+  };
+  const badge = (text, cls) => el("span", text, "badge " + (cls || STATUS_CLASS[text] || "s-running"));
+  const STATUS_TEXT = {
+    ACCEPTED: "Прийнято", REJECTED: "Відхилено", ERROR: "Збій середовища", NOT_EARNED: "Не заслужено",
+    AWAITING_HUMAN: "Чекає людину", RECEIVED: "Не завершено", RESUMED: "Не завершено",
+  };
+  const statusBadge = (status) => badge(STATUS_TEXT[status] || status, STATUS_CLASS[status]);
+  const who = () => document.getElementById("who").value.trim();
+  const cli = (text) => el("code", "node engine/factory.mjs " + text);
+
+  // ---------- дії людини (лише живий режим) ----------
+  async function act(path, body, statusNode) {
+    if (statusNode) { statusNode.className = "muted"; statusNode.textContent = "виконую…"; }
+    try {
+      const response = await fetch("/api/" + data.project + "/" + path, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-factory-token": live.token },
+        body: JSON.stringify({ by: who(), ...body }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "помилка сервера");
+      reload();
+    } catch (error) {
+      if (statusNode) { statusNode.className = "error"; statusNode.textContent = error.message; }
+      else alertLine(error.message);
+    }
+  }
+  function alertLine(text) {
+    const node = document.getElementById("jobs");
+    node.prepend(add(el("div", null, "card jobs"), el("span", text, "error")));
+  }
+  // Кнопка дії. У статичному режимі замість неї показується команда.
+  function action(label, command, run, options = {}) {
+    if (!live) return add(el("span"), el("span", label + ": ", "muted"), cli(command));
+    const status = el("span", "", "muted");
+    const button = el("button", label, options.cls || "");
+    button.type = "button";
+    button.addEventListener("click", () => {
+      if (options.needsWho !== false && !who()) { status.className = "error"; status.textContent = "вкажи, хто діє (поле вгорі)"; return; }
+      run(status);
+    });
+    return add(el("span", null, "row"), button, status);
+  }
+  let dirty = false;
+  function reload() {
+    sessionStorage.setItem("factory.scroll", String(window.scrollY));
+    location.reload();
+  }
+
+  // ---------- модель даних ----------
+  const runs = new Map();
+  const projectEvents = [];
+  for (const event of data.events) {
+    if (!event.run_id) { projectEvents.push(event); continue; }
+    if (!runs.has(event.run_id)) {
+      runs.set(event.run_id, { id: event.run_id, task: event.task, events: [], cost: 0, status: "?", external: false });
+    }
+    const run = runs.get(event.run_id);
+    run.events.push(event);
+    run.cost += event.cost_usd || 0;
+    if (event.status && (event.event === "run.started" || event.event === "run.resumed" || event.event === "run.finished" || event.event === "run.paused")) run.status = event.status;
+    if (event.event === "candidate.provided") run.external = true;
+    if (event.sha && event.stage !== "preflight" && event.stage !== "spec" && event.stage !== "intake") run.sha = event.sha;
+  }
+  const allRuns = [...runs.values()].reverse();
+  const queue = new Map();
+  const decisionBySha = new Map();
+  for (const event of data.events) {
+    if (event.event === "run.finished" && event.status === "ACCEPTED" && !queue.has(event.sha) && !decisionBySha.has(event.sha)) queue.set(event.sha, event);
+    if (event.event === "change.approved" || event.event === "change.dismissed") { queue.delete(event.sha); decisionBySha.set(event.sha, event); }
+  }
+  const taskIds = [...new Set([...data.requirements.map((req) => req.id), ...allRuns.map((run) => run.task).filter(Boolean)])];
+  const reqOf = (task) => data.requirements.find((req) => req.id === task);
+  const traceOf = (task) => {
+    try { return JSON.parse(reqOf(task).files["requirement.json"]); } catch { return null; }
+  };
+  const taskRuleFiles = (task) => {
+    const trace = traceOf(task);
+    const files = new Set();
+    for (const criterion of Object.values((trace && trace.criteria) || {})) for (const ref of criterion.checks || []) files.add("checks/" + ref + ".mjs");
+    return files;
+  };
+  const isTaskRule = (path) => taskIds.some((task) => taskRuleFiles(task).has(path) || path.startsWith("regression/" + task + "/"));
+  const ownerOf = (path) => ((data.owners && data.owners.files.find((file) => file.path === path)) || {}).owner;
+
+  // ---------- шапка ----------
+  document.getElementById("built").textContent = time(data.builtAt);
+  document.getElementById("mode").textContent = live
+    ? "Живий режим: дії людини доступні з цієї сторінки"
+    : "Лише читання: замість кнопок показано команди. Дії вмикає команда serve";
+  const select = document.getElementById("project-select");
+  for (const name of data.projects) {
+    const option = el("option", name);
+    option.value = name;
+    option.selected = name === data.project;
+    select.append(option);
+  }
+  select.addEventListener("change", () => { location.href = data.projectHref.replace("{name}", encodeURIComponent(select.value)); });
+  if (live) {
+    document.getElementById("who-box").hidden = false;
+    const input = document.getElementById("who");
+    input.value = sessionStorage.getItem("factory.who") || live.defaultBy || "";
+    input.addEventListener("input", () => sessionStorage.setItem("factory.who", input.value));
+  }
+  const chain = document.getElementById("chain");
+  chain.classList.add(data.chain.ok ? "ok" : "bad");
+  add(chain,
+    el("b", data.chain.ok ? "Журнал цілий" : "Журнал пошкоджено на записі " + data.chain.brokenAt),
+    el("span", " · подій: " + data.chain.count + " · голова ланцюга ", "muted"),
+    el("span", short(data.chain.head, 16), "mono"),
+    data.stopped ? el("b", " · STOP увімкнено: нові платні виклики заборонені", "error") : null,
+  );
+
+  // ---------- шлях запуску ----------
+  const STEP_NAME = {
+    preflight: "Стан репозиторію", spec: "Вимога", implement: "Виконавець", boundary: "Межі довіри",
+    classify: "Клас ризику", public: "Публічні перевірки", holdout: "Закриті перевірки",
+    rollback: "Репетиція відкату", review: "Рецензент", verdict: "Вердикт", human: "Рішення людини",
+  };
+  const STATE_ICON = { pass: "✓", fail: "✕", error: "!", missing: "?", paused: "Ⅱ", running: "…", skipped: "·" };
+  const STATE_TEXT = {
+    pass: "пройдено", fail: "не пройдено", error: "збій середовища", missing: "gate відсутній або без звіту",
+    paused: "зупинено, чекає людину", running: "не завершено", skipped: "не виконувався",
+  };
+  const FINAL_STATE = { ACCEPTED: "pass", REJECTED: "fail", ERROR: "error", NOT_EARNED: "missing", AWAITING_HUMAN: "paused" };
+
+  function buildPath(run) {
+    const final = run.events.findLast((event) => event.event === "run.finished" || event.event === "run.paused");
+    const lastIsFinal = final && run.events.at(-1) === final;
+    const maxAttempt = Math.max(0, ...run.events.map((event) => event.attempt || 0));
+    const preNames = [...new Set([...(data.pipeline ? data.pipeline.pre : []), ...run.events.filter((e) => !e.attempt && STEP_NAME[e.stage] && e.stage !== "verdict").map((e) => e.stage)])];
+    const attemptNames = (attempt) => [...new Set([...(data.pipeline ? data.pipeline.attempt : []), ...run.events.filter((e) => e.attempt === attempt).map((e) => e.stage)])];
+    const stateOf = (stage, attempt) => {
+      const events = run.events.filter((event) => event.stage === stage && (event.attempt || 0) === attempt && event.event !== "run.finished" && event.event !== "run.paused");
+      if (events.some((event) => event.event === "gate.failed")) return "fail";
+      if (events.some((event) => event.event === "gate.passed" || event.event === "candidate.provided")) return "pass";
+      const stoppedHere = lastIsFinal && final.stage === stage && attempt === (preNames.includes(stage) && !maxAttempt ? 0 : maxAttempt);
+      if (stoppedHere && final.status !== "ACCEPTED") return FINAL_STATE[final.status] || "error";
+      if (events.some((event) => event.event === "call.failed")) return "error";
+      if (events.some((event) => event.event === "call.finished")) return "pass";
+      return events.length ? "running" : "skipped";
+    };
+    const groups = [];
+    groups.push({ title: "Підготовка", steps: preNames.map((stage) => ({ key: stage + ":0", stage, attempt: 0, state: stateOf(stage, 0) })) });
+    for (let attempt = 1; attempt <= Math.max(1, maxAttempt); attempt += 1) {
+      groups.push({ title: "Спроба " + attempt, steps: attemptNames(attempt).map((stage) => ({ key: stage + ":" + attempt, stage, attempt, state: stateOf(stage, attempt) })) });
+    }
+    const verdictState = lastIsFinal ? FINAL_STATE[final.status] || "running" : "running";
+    groups.push({ title: "Підсумок", steps: [{ key: "verdict", stage: "verdict", attempt: 0, state: verdictState }] });
+    if (run.status === "ACCEPTED") {
+      const decision = decisionBySha.get(run.sha);
+      const state = !decision ? "paused" : decision.event === "change.approved" ? "pass" : "fail";
+      groups.at(-1).steps.push({ key: "human", stage: "human", attempt: 0, state });
+    }
+    // Місце зупинки: перший крок, що не пройшов.
+    const all = groups.flatMap((group) => group.steps);
+    const stop = all.find((step) => !["pass", "skipped"].includes(step.state));
+    return { groups, all, stop: stop || all.findLast((step) => step.state !== "skipped") };
+  }
+
+  function evidenceLink(run, name, text) {
+    const link = el("a", text || name);
+    link.href = data.evidenceBase + run.id + "/" + name;
+    link.target = "_blank";
+    return link;
+  }
+
+  function stepPanel(run, step) {
+    const panel = el("div", null, "panel");
+    const ev = data.evidence[run.id] || { gates: [], calls: [], images: [], findings: [], problems: [] };
+    const events = run.events.filter((event) => event.stage === step.stage && (event.attempt || 0) === step.attempt);
+    const cost = events.reduce((sum, event) => sum + (event.cost_usd || 0), 0);
+    const ms = events.reduce((sum, event) => sum + (event.duration_ms || 0), 0);
+    const head = el("div", null, "row");
+    add(head,
+      el("b", (STEP_NAME[step.stage] || step.stage) + (step.attempt ? " · спроба " + step.attempt : "")),
+      badge(STATE_TEXT[step.state], "s-" + step.state),
+      ms ? el("span", (ms / 1000).toFixed(1) + " с", "muted") : null,
+      cost ? el("span", money(cost), "muted") : null,
+    );
+    panel.append(head);
+
+    if (step.stage === "verdict") {
+      const final = run.events.findLast((event) => event.event === "run.finished" || event.event === "run.paused");
+      add(panel, el("p", final ? (STATUS_TEXT[final.status] || final.status) + (final.note ? ": " + final.note : "") : "Запуск не завершено: процес перервався або ще працює."));
+      const kv = el("div", null, "kv");
+      add(kv, el("span", "Кандидат", "muted"), el("span", (run.sha || "немає") + (run.external ? " (наданий людиною)" : " (створений виконавцем)"), "mono"),
+        el("span", "Витрачено", "muted"), el("span", money(run.cost)),
+        el("span", "Версія вимоги", "muted"), el("span", short((run.events.findLast((e) => e.req_hash) || {}).req_hash, 16), "mono"),
+        el("span", "Відбиток правил", "muted"), el("span", short(run.events[0].rules_hash, 16) || "не зафіксовано (старий запуск)", "mono"));
+      panel.append(kv);
+      const seal = el("p");
+      if (!ev.manifest) seal.append(el("span", "Маніфесту доказів немає: запуск завершився до їх появи або не завершився.", "muted"));
+      else if (ev.ok) add(seal, badge("Докази цілі", "s-pass"), el("span", " хеш маніфесту в журналі " + short(ev.hash, 16) + " · ", "mono muted"), evidenceLink(run, "evidence.json"));
+      else add(seal, badge("Докази не збігаються з журналом", "s-fail"), el("span", " " + ev.problems.join("; ")));
+      panel.append(seal);
+      if (ev.handoff) panel.append(add(el("p"), evidenceLink(run, ev.handoff, "Передача людині (handoff.md)")));
+      if (final && final.status === "AWAITING_HUMAN") {
+        panel.append(action("Продовжити запуск", "resume " + data.project + " --run " + run.id, (status) => act("runs/" + run.id + "/resume", {}, status), { cls: "primary", needsWho: false }));
+      }
+      return panel;
+    }
+    if (step.stage === "human") {
+      const decision = decisionBySha.get(run.sha);
+      if (decision) {
+        add(panel, el("p", (decision.event === "change.approved" ? "Дозволено" : "Відхилено людиною") + ": " + (decision.actor || decision.role) + ", " + time(decision.ts)), el("p", decision.note || "", "muted"));
+        if (decision.event === "change.approved") add(panel, el("p", "Злиття робить людина у своєму репозиторії:", "muted"), el("code", "git -C " + data.target + " merge --ff-only " + run.sha));
+      } else {
+        panel.append(el("p", "Фабрика прийняла коміт " + short(run.sha) + ". Дозвіл на саме цей коміт дає людина; до того він стоїть у черзі."));
+        panel.append(decisionControls(run));
+      }
+      return panel;
+    }
+
+    const file = step.attempt ? step.stage + "-" + step.attempt + ".json" : step.stage + ".json";
+    const gate = ev.gates.find((entry) => entry.file === file);
+    const call = step.stage === "implement" ? ev.calls.find((entry) => entry.attempt === step.attempt) : null;
+    if (gate) {
+      if (gate.reason) panel.append(el("p", gate.reason, "error"));
+      else if (gate.info) panel.append(el("p", gate.info));
+      if (gate.checks.length) {
+        panel.append(table(["Перевірка", "Результат", "мс", "Подробиці", "Власник"], gate.checks.map((check) => [
+          { text: check.id, cls: "mono" },
+          badge(check.pass ? "пройдено" : "не пройдено", check.pass ? "s-pass" : "s-fail"),
+          check.ms === undefined ? "" : check.ms,
+          { text: check.pass ? "" : check.message || "клас помилки: " + check.class + " (подробиці приховані від виконавця)", cls: "wrap" },
+          ownerOf("checks/" + check.id + ".mjs") || "",
+        ])));
+      }
+      if (gate.failures.length) panel.append(table(["Що не так"], gate.failures.map((failure) => [{ text: typeof failure === "string" ? failure : failure.message, cls: "wrap" }])));
+      if (gate.violations.length) panel.append(table(["Порушення"], gate.violations.map((text) => [{ text, cls: "wrap" }])));
+      if (gate.files.length) panel.append(table(["Файл", "Зміна", "Клас"], gate.files.map((entry) => [{ text: entry.path, cls: "mono" }, entry.status === "A" ? "новий" : entry.status === "M" ? "змінено" : entry.status, entry.class])));
+      if (gate.findings.length) panel.append(table(["Важливість", "Критерій", "Зауваження", "Доказ"], gate.findings.map((finding) => [finding.severity, finding.criterion, { text: finding.problem, cls: "wrap" }, { text: finding.evidence, cls: "wrap" }])));
+      panel.append(add(el("p"), evidenceLink(run, gate.file, "сирий звіт " + gate.file)));
+    }
+    if (call) {
+      const kv = el("div", null, "kv");
+      add(kv, el("span", "Модель", "muted"), el("span", call.model), el("span", "Вартість", "muted"), el("span", money(call.cost_usd)),
+        el("span", "Ходів", "muted"), el("span", String(call.turns)), el("span", "Відмов у дозволах", "muted"), el("span", String(call.denials)),
+        el("span", "Прочитав", "muted"), el("span", call.files_read.join(", ") || "нічого", "mono"),
+        el("span", "Змінив", "muted"), el("span", call.files_written.join(", ") || "нічого", "mono"));
+      panel.append(kv);
+      panel.append(add(el("p"), evidenceLink(run, call.file, "сирий звіт " + call.file)));
+    }
+    if (step.stage === "public") {
+      const shots = ev.images.filter((name) => name.includes("-" + step.attempt + "-"));
+      if (shots.length) {
+        const box = el("div", null, "shots");
+        for (const name of shots) {
+          const link = evidenceLink(run, name, "");
+          const img = el("img");
+          img.src = link.href; img.alt = name; img.loading = "lazy";
+          add(link, img, el("span", name, "mono muted"));
+          box.append(link);
+        }
+        add(panel, el("h3", "Знімки блоку"), box);
+      }
+    }
+    if (!events.length && !gate) panel.append(el("p", step.state === "skipped" ? "Запуск до цього кроку не дійшов, або кроку ще не було в конвеєрі на час запуску." : "Подій цього кроку в журналі немає.", "muted"));
+    if (events.length) {
+      const log = el("details", null, "plain");
+      log.append(el("summary", "Записи журналу цього кроку (" + events.length + ")"));
+      log.append(table(["#", "Час", "Роль", "Подія", "Статус", "Модель", "$", "мс", "Примітка", "Хеш"], events.map((event) => [
+        event.seq, clock(event.ts), event.actor || event.role, event.event, event.status, event.model,
+        event.cost_usd === undefined ? "" : money(event.cost_usd), event.duration_ms, { text: event.note || "", cls: "wrap" }, { text: short(event.hash), cls: "mono" },
+      ])));
+      panel.append(log);
+    }
+    return panel;
+  }
+
+  function decisionControls(run) {
+    const box = el("div", null, "row");
+    if (!live) {
+      return add(el("div"), add(el("p"), el("span", "Дозволити: ", "muted"), cli("promote " + data.project + " --run " + run.id + " --by <імʼя>")),
+        add(el("p"), el("span", "Відхилити: ", "muted"), cli("dismiss " + data.project + " --run " + run.id + " --by <імʼя> --why <причина>")));
+    }
+    const why = el("input");
+    why.placeholder = "причина відхилення";
+    const status = el("span", "", "muted");
+    const yes = el("button", "Дозволити коміт " + short(run.sha), "primary");
+    const no = el("button", "Відхилити", "danger");
+    const guard = (run2) => { if (!who()) { status.className = "error"; status.textContent = "вкажи, хто діє (поле вгорі)"; } else run2(); };
+    yes.addEventListener("click", () => guard(() => act("runs/" + run.id + "/promote", {}, status)));
+    no.addEventListener("click", () => guard(() => {
+      if (!why.value.trim()) { status.className = "error"; status.textContent = "вкажи причину"; return; }
+      act("runs/" + run.id + "/dismiss", { why: why.value.trim() }, status);
+    }));
+    return add(box, yes, why, no, status);
+  }
+
+  function runBlock(run, open) {
+    const details = el("details", null, "run");
+    details.open = open;
+    const path = buildPath(run);
+    const summary = el("summary");
+    add(summary, statusBadge(run.status), el("span", run.id, "mono"), el("span", time(run.events[0].ts), "muted"), el("span", money(run.cost), "muted"),
+      el("span", run.external ? "кандидат наданий людиною" : "кандидат від виконавця", "muted"),
+      run.sha ? el("span", short(run.sha), "mono muted") : null,
+      path.stop && run.status !== "ACCEPTED" ? el("span", "зупинка: " + (STEP_NAME[path.stop.stage] || path.stop.stage), "s-" + path.stop.state) : null);
+    const inner = el("div", null, "inner");
+    const pathNode = el("div", null, "path");
+    const holder = el("div");
+    const buttons = new Map();
+    const storageKey = "factory.step." + run.id;
+    const show = (step) => {
+      buttons.forEach((button, key) => button.classList.toggle("selected", key === step.key));
+      holder.replaceChildren(stepPanel(run, step));
+      sessionStorage.setItem(storageKey, step.key);
+    };
+    for (const group of path.groups) {
+      const box = el("div", null, "group");
+      box.append(el("span", group.title));
+      const steps = el("div", null, "steps");
+      group.steps.forEach((step, index) => {
+        if (index) steps.append(el("span", null, "arrow"));
+        const button = el("button", null, "step s-" + step.state + (path.stop === step && step.state !== "pass" ? " stop" : ""));
+        button.type = "button";
+        button.title = STATE_TEXT[step.state];
+        add(button, el("i", STATE_ICON[step.state]), el("span", STEP_NAME[step.stage] || step.stage));
+        button.addEventListener("click", () => show(step));
+        buttons.set(step.key, button);
+        steps.append(button);
+      });
+      box.append(steps);
+      pathNode.append(box);
+    }
+    add(inner, pathNode, holder);
+    const saved = path.all.find((step) => step.key === sessionStorage.getItem(storageKey));
+    show(saved || path.stop || path.all[0]);
+    details.addEventListener("toggle", () => sessionStorage.setItem("factory.run." + run.task, details.open ? run.id : ""));
+    return add(details, summary, inner);
+  }
+
+  // ---------- редактор вимоги ----------
+  function contentEditor(text, onChange) {
+    const box = el("div");
+    let parsed = null;
+    try { parsed = JSON.parse(text); } catch {}
+    if (!parsed || !Array.isArray(parsed.items)) {
+      const raw = el("textarea", null, "code");
+      raw.rows = 12; raw.value = text; raw.addEventListener("input", onChange);
+      box.append(raw);
+      return { node: box, value: () => raw.value };
+    }
+    const title = el("input", null, "wide"); title.value = parsed.title || "";
+    title.addEventListener("input", onChange);
+    const items = el("div");
+    const addItem = (item) => {
+      const row = el("div", null, "item");
+      const head = el("div", null, "item-head");
+      const question = el("input"); question.value = item.question || ""; question.placeholder = "Запитання";
+      const remove = el("button", "Видалити"); remove.type = "button";
+      remove.addEventListener("click", () => { row.remove(); onChange(); });
+      head.append(question, remove);
+      const answer = el("textarea"); answer.rows = 3; answer.value = item.answer || ""; answer.placeholder = "Відповідь";
+      question.addEventListener("input", onChange);
+      answer.addEventListener("input", onChange);
+      row.append(head, answer);
+      items.append(row);
+    };
+    parsed.items.forEach(addItem);
+    const more = el("button", "Додати запитання"); more.type = "button"; more.style.marginTop = "10px";
+    more.addEventListener("click", () => { addItem({}); onChange(); });
+    add(box, el("div", "Заголовок секції", "muted"), title, items, more);
+    return {
+      node: box,
+      value: () => JSON.stringify({
+        ...parsed,
+        title: title.value,
+        items: [...items.children].map((row) => ({ question: row.querySelector("input").value, answer: row.querySelector("textarea").value })),
+      }, null, 2) + "\n",
+    };
+  }
+  const REQ_STATE = { approved: ["Вимогу погоджено", "s-pass"], stale: ["Погодження застаріло", "s-fail"], none: ["Вимогу не погоджено", "s-missing"] };
+
+  function requirementCard(req) {
+    const [label, cls] = REQ_STATE[req.state];
+    const head = el("div", null, "row");
+    add(head, badge(label, cls), el("span", "версія " + short(req.hash, 12), "mono muted"),
+      req.approval ? el("span", "підпис: " + req.approval.approved_by + ", " + time(req.approval.approved_at) + ", версія " + short(req.approval.req_hash, 12), "muted") : null);
+    const details = el("details", null, "plain");
+    details.id = "requirement";
+    details.open = req.state !== "approved" || sessionStorage.getItem("factory.req." + req.id) === "1";
+    details.addEventListener("toggle", () => sessionStorage.setItem("factory.req." + req.id, details.open ? "1" : ""));
+    details.append(el("summary", live ? "Переглянути або змінити вимогу" : "Переглянути вимогу"));
+    if (!live) {
+      add(details, el("h3", "Картка"), el("pre", req.files["requirement.md"] || ""), el("h3", "Зміст"), el("pre", req.files["content.json"] || ""));
+      if (req.state !== "approved") add(details, el("h3", "Погодити"), cli("approve " + data.project + " --task " + req.id + " --by <імʼя>"));
+    } else {
+      const status = el("span", "", "muted");
+      const save = el("button", "Зберегти"); save.type = "button"; save.disabled = true;
+      const approve = el("button", "Погодити цю версію", "primary"); approve.type = "button";
+      approve.disabled = req.state === "approved";
+      const markDirty = () => {
+        dirty = true; save.disabled = false; approve.disabled = true;
+        status.className = "muted"; status.textContent = "є незбережені зміни; збережи перед погодженням";
+      };
+      const content = contentEditor(req.files["content.json"] || "", markDirty);
+      const cardText = el("textarea"); cardText.rows = 18; cardText.value = req.files["requirement.md"] || "";
+      const trace = el("textarea", null, "code"); trace.rows = 12; trace.value = req.files["requirement.json"] || "";
+      cardText.addEventListener("input", markDirty);
+      trace.addEventListener("input", markDirty);
+      save.addEventListener("click", () => act("requirements/" + req.id + "/save", {
+        files: { "content.json": content.value(), "requirement.md": cardText.value, "requirement.json": trace.value },
+      }, status));
+      approve.addEventListener("click", () => { if (!who()) { status.className = "error"; status.textContent = "вкажи, хто діє (поле вгорі)"; } else act("requirements/" + req.id + "/approve", {}, status); });
+      add(details, el("h3", "Зміст · content.json"), content.node, el("h3", "Картка · requirement.md"), cardText,
+        el("h3", "Трасування критеріїв до перевірок · requirement.json"), trace,
+        add(el("div", null, "row"), save, approve, status),
+        el("p", "Будь-яке збереження змінює версію вимоги, і попередній підпис перестає діяти.", "muted"));
+    }
+    return card("Вимога · " + (req.title || req.id), head, details);
+  }
+
+  // ---------- вигляд завдання ----------
+  function taskView(task) {
+    const view = [];
+    const req = reqOf(task);
+    const taskRuns = allRuns.filter((run) => run.task === task);
+    const waiting = [...queue.values()].filter((event) => event.task === task);
+    const paused = taskRuns.filter((run) => run.status === "AWAITING_HUMAN");
+
+    // Що потрібно від людини.
+    const todo = el("ul");
+    if (!req) todo.append(el("li", "Вимоги для цього завдання немає в control/requirements."));
+    else if (req.state !== "approved") {
+      const item = el("li", req.state === "stale" ? "Вимогу змінено після погодження: переглянь і погодь нову версію. " : "Вимогу ще не погоджено: без цього фабрика не почне роботу. ");
+      const go = el("a", "Перейти до вимоги"); go.href = "#"; go.addEventListener("click", (event) => { event.preventDefault(); const node = document.getElementById("requirement"); node.open = true; node.scrollIntoView({ behavior: "smooth" }); });
+      item.append(go);
+      todo.append(item);
+    }
+    for (const run of paused) {
+      const final = run.events.findLast((event) => event.event === "run.paused");
+      todo.append(add(el("li"), el("span", "Запуск " + run.id + " зупинено: " + ((final && final.note) || "причина не вказана") + ". "),
+        action("Продовжити", "resume " + data.project + " --run " + run.id, (status) => act("runs/" + run.id + "/resume", {}, status), { cls: "primary", needsWho: false })));
+    }
+    for (const event of waiting) {
+      const run = runs.get(event.run_id);
+      todo.append(add(el("li"), el("span", "Прийнятий коміт " + short(event.sha) + " (запуск " + event.run_id + ") чекає твого рішення з " + time(event.ts) + "."), decisionControls(run)));
+    }
+    const calm = !todo.children.length;
+    const need = card("Що потрібно від людини");
+    need.classList.add("need");
+    if (calm) { need.classList.add("calm"); need.append(el("p", "Зараз нічого: вимогу погоджено, немає зупинених запусків і комітів у черзі.")); }
+    else need.append(todo);
+    // Запуск роботи.
+    const start = el("div", null, "row");
+    const canRun = req && req.state === "approved";
+    if (live) {
+      const status = el("span", "", "muted");
+      const run = el("button", "Запустити фабрику для " + task, calm ? "primary" : ""); run.disabled = !canRun;
+      run.addEventListener("click", () => act("tasks/" + task + "/run", {}, status));
+      const ref = el("input"); ref.placeholder = "git-ref готового коміту";
+      const check = el("button", "Перевірити готовий коміт"); check.disabled = !canRun;
+      check.addEventListener("click", () => { if (!ref.value.trim()) { status.className = "error"; status.textContent = "вкажи git-ref"; } else act("tasks/" + task + "/run", { candidate: ref.value.trim() }, status); });
+      const reg = el("button", "Прогнати регресійний набір");
+      reg.addEventListener("click", () => act("tasks/" + task + "/regress", {}, status));
+      add(start, run, ref, check, reg, status);
+    } else {
+      add(start, el("span", "Запуск: ", "muted"), cli("run " + data.project + " --task " + task));
+    }
+    add(need, el("h3", "Запустити роботу"), start);
+    view.push(need);
+
+    if (req) view.push(requirementCard(req));
+
+    // Запуски зі шляхом.
+    const runsCard = card("Запуски · " + taskRuns.length);
+    if (!taskRuns.length) runsCard.append(el("p", "Запусків ще не було.", "muted"));
+    else {
+      runsCard.append(el("p", "Шлях показано за чинним конвеєром. Натисни на крок, щоб побачити його перевірки, вартість і записи журналу. Обведений крок є місцем зупинки.", "muted"));
+      const remembered = sessionStorage.getItem("factory.run." + task);
+      taskRuns.forEach((run, index) => runsCard.append(runBlock(run, remembered === null ? index === 0 : remembered === run.id)));
+    }
+    view.push(runsCard);
+
+    // Критерії та перевірки.
+    const trace = traceOf(task);
+    if (req && trace) {
+      const text = req.files["requirement.md"] || "";
+      const reg = data.regression[task];
+      const rows = [];
+      for (const [id, criterion] of Object.entries(trace.criteria || {})) {
+        const match = text.match(new RegExp("\\*\\*" + id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\*\\*\\s+([\\s\\S]*?)(?=\\n- \\*\\*|\\n\\n|$)"));
+        const words = match ? match[1].replace(/\s+/g, " ").trim() : "";
+        (criterion.checks || []).forEach((ref, index) => {
+          const contribution = reg && reg.contribution ? reg.contribution[ref] : null;
+          rows.push([
+            index ? "" : { text: id, cls: "mono" },
+            index ? "" : { text: words, cls: "wrap" },
+            { text: ref, cls: "mono" },
+            ref.startsWith("holdout/") ? "закрита" : "публічна",
+            ownerOf("checks/" + ref + ".mjs") || { text: "НЕМАЄ", cls: "error" },
+            contribution ? contribution.catches.length + " (лише вона: " + contribution.only.length + ")" : "",
+            contribution && contribution.ms !== null ? contribution.ms : "",
+          ]);
+        });
+      }
+      view.push(card("Критерії та перевірки завдання",
+        el("p", "Клас ризику, заявлений у вимозі: " + trace.risk + ". Закриті перевірки виконавець не бачить: до нього повертається лише клас помилки.", "muted"),
+        table(["Критерій", "Що вимагає", "Перевірка", "Вид", "Власник", "Ловить дефектів", "мс"], rows)));
+    }
+
+    // Регресійний набір завдання.
+    const reg = data.regression[task];
+    const regCard = card("Регресійний набір завдання");
+    if (!reg) regCard.append(el("p", "Ще не запускався. Набір відтворює еталон і відомі дефекти та перевіряє, що правила досі їх ловлять.", "muted"));
+    else {
+      add(regCard, add(el("p", null, "row"), badge(reg.status === "REGRESSION_PASSED" ? "Усі дефекти спіймано" : reg.status, STATUS_CLASS[reg.status] || "s-error"),
+        el("span", reg.id + " · " + time(reg.ts) + " · правила " + short(reg.rules_hash, 8), "muted")));
+      if (reg.cases) regCard.append(table(["Дефект", "Що зламано", "Звідки", "Має зловити", "Спіймано", "Усі перевірки, що впали"], reg.cases.map((entry) => [
+        { text: entry.id, cls: "mono" }, { text: entry.what || "", cls: "wrap" }, { text: entry.origin || "", cls: "wrap" }, { text: entry.expect.join(", "), cls: "mono" },
+        entry.caught ? "так" : { text: "НІ" + (entry.broken ? ": " + entry.broken : ""), cls: "error" }, { text: entry.failed.join(", "), cls: "wrap" },
+      ])));
+    }
+    view.push(regCard);
+
+    // Історія рішень щодо завдання.
+    const history = projectEvents.filter((event) => event.task === task);
+    if (history.length) view.push(card("Рішення й перевірки щодо завдання", table(["#", "Час", "Хто", "Подія", "Коміт", "Версія вимоги", "Примітка"], history.map((event) => [
+      event.seq, time(event.ts), event.actor || event.role, event.event, { text: short(event.sha), cls: "mono" }, { text: short(event.req_hash, 12), cls: "mono" }, { text: event.note || "", cls: "wrap" },
+    ]))));
+    return view;
+  }
+
+  // ---------- вигляд проєкту ----------
+  function projectView() {
+    const view = [];
+    const count = (status) => allRuns.filter((run) => run.status === status).length;
+    const isCall = (event) => event.event === "call.finished" || event.event === "call.failed";
+    const total = data.events.reduce((sum, event) => sum + (event.cost_usd || 0), 0);
+    const acceptedShas = new Set(data.events.filter((event) => event.event === "run.finished" && event.status === "ACCEPTED").map((event) => event.sha));
+    const tiles = [
+      ["Завдань", taskIds.length], ["Запусків", allRuns.length], ["Прийнято", count("ACCEPTED")], ["Відхилено", count("REJECTED")],
+      ["Не заслужено", count("NOT_EARNED")], ["Збої середовища", count("ERROR")], ["Чекають людину", count("AWAITING_HUMAN")],
+      ["Черга на рішення", queue.size + (data.limits && data.limits.reviewQueueMax ? " / " + data.limits.reviewQueueMax : "")],
+      ["Платних викликів", data.events.filter(isCall).length], ["Витрати разом", money(total)],
+      ["Прийнятих змін (різних комітів)", acceptedShas.size], ["Ціна прийнятої зміни", acceptedShas.size ? money(total / acceptedShas.size) : "не визначено"],
+    ];
+    const byRole = {};
+    for (const event of data.events) {
+      if (event.cost_usd === undefined) continue;
+      const key = event.stage === "probe" ? "перевірка ізоляції" : event.role === "executor" ? "виконавець" : event.role === "reviewer" ? "рецензент" : event.role;
+      byRole[key] = (byRole[key] || 0) + event.cost_usd;
+    }
+    for (const [role, cost] of Object.entries(byRole)) tiles.push(["Витрати: " + role, money(cost)]);
+    const tilesNode = el("section", null, "tiles");
+    for (const [label, value] of tiles) tilesNode.append(add(el("div", null, "tile"), el("span", label, "muted"), el("b", String(value))));
+    view.push(tilesNode);
+
+    // Керування.
+    const control = card("Керування фабрикою");
+    add(control,
+      el("p", data.stopped ? "STOP увімкнено: фабрика не починає нових платних викликів, запуски зупиняються зі статусом «чекає людину»." : "STOP вимкнено: фабрика працює в межах лімітів.", data.stopped ? "error" : "muted"),
+      add(el("div", null, "row"),
+        live ? action(data.stopped ? "Зняти STOP" : "Увімкнути STOP", "", (status) => act("stop", { on: !data.stopped }, status), { cls: data.stopped ? "primary" : "danger", needsWho: false })
+          : el("span", "STOP вмикається файлом projects/" + data.project + "/STOP", "muted"),
+        action("Перевірити ізоляцію виконавця", "probe " + data.project, (status) => act("probe", {}, status), { needsWho: false })));
+    view.push(control);
+
+    // Черга.
+    const queueCard = card("Черга на рішення людини", el("p", "У черзі " + queue.size + (data.limits && data.limits.reviewQueueMax ? " з " + data.limits.reviewQueueMax + " дозволених" : "") + ". Коли черга повна, фабрика не починає нових платних викликів.", "muted"));
+    if (queue.size) queueCard.append(table(["Коміт", "Завдання", "Запуск", "Чекає з", "Рішення"], [...queue.values()].map((event) => [
+      { text: short(event.sha), cls: "mono" }, event.task, { text: event.run_id, cls: "mono" }, time(event.ts), decisionControls(runs.get(event.run_id)),
+    ])));
+    view.push(queueCard);
+
+    // Конвеєр, ліміти, моделі, класи ризику.
+    const rules = card("Конвеєр, ліміти й автономія");
+    if (data.pipeline) add(rules, el("h3", "Конвеєр"), el("p", "Підготовка: " + data.pipeline.pre.map((s) => STEP_NAME[s] || s).join(" → ")), el("p", "Кожна спроба: " + data.pipeline.attempt.map((s) => STEP_NAME[s] || s).join(" → ")));
+    if (data.limits) {
+      const limits = data.limits;
+      rules.append(el("h3", "Ліміти"));
+      rules.append(table(["Ліміт", "Значення"], [
+        ["Спроб на запуск", limits.maxAttempts], ["Бюджет запуску", "$" + limits.maxCostUsd], ["Час запуску, хв", limits.maxMinutes],
+        ["Повторів кожної перевірки", limits.checkRepeats || 1], ["Черга на рішення людини", limits.reviewQueueMax || "без ліміту"],
+        ...Object.entries(limits.perCall || {}).map(([name, value]) => ["Виклик «" + (STEP_NAME[name] || name) + "»", "$" + value.maxCostUsd + ", " + value.timeoutMinutes + " хв"]),
+      ]));
+    }
+    if (data.routing) add(rules, el("h3", "Моделі"), el("p", "Виконавець: " + ((data.routing.implement && data.routing.implement.ladder) || []).join(" → ") + " (кожна наступна спроба бере наступну модель). Рецензент: " + ((data.routing.review && data.routing.review.model) || "")));
+    if (data.riskClasses) {
+      const MODE = { light: "light: дозвіл дає людина", dim: "dim: дозвіл записує контролер, якщо відкат відрепетирувано", manual: "manual: фабрика не бере такі завдання" };
+      add(rules, el("h3", "Класи ризику патча"), table(["Клас", "Режим", "Що це"], Object.entries(data.riskClasses).map(([name, value]) => [name, MODE[value.mode] || value.mode, { text: value.description || "", cls: "wrap" }])));
+    }
+    view.push(rules);
+
+    // Правила проєкту та власники.
+    const owners = card("Правила проєкту та їхні власники", el("p", "Тут лише спільні правила. Перевірки й регресійні набори конкретних завдань показано на вкладках завдань.", "muted"));
+    if (!data.owners) owners.append(el("p", "Реєстру власників (control/owners.json) немає.", "error"));
+    else {
+      if (data.owners.orphans.length) owners.append(el("p", "Правила без власника: " + data.owners.orphans.join(", "), "error"));
+      if (data.owners.overdue.length) owners.append(el("p", "Прострочено перегляд: " + data.owners.overdue.join(", "), "error"));
+      const shared = data.owners.files.filter((file) => !isTaskRule(file.path));
+      owners.append(table(["Файл правил", "Власник", "Навіщо", "Переглянути до", "Примітка"], shared.map((file) => [
+        { text: file.path, cls: "mono" }, file.owner || { text: "НЕМАЄ", cls: "error" }, { text: file.why || "", cls: "wrap" }, file.review_by || "",
+        /^checks\/(public|holdout)\//.test(file.path) ? { text: "не привʼязана до жодної вимоги", cls: "error" } : "",
+      ])));
+    }
+    view.push(owners);
+
+    // Порівняння запусків.
+    const groups = new Map();
+    const compareRows = allRuns.map((run) => {
+      const first = run.events[0];
+      const baseSha = (run.events.find((event) => event.stage === "preflight") || {}).sha;
+      const req = (run.events.findLast((event) => event.req_hash) || {}).req_hash;
+      const rulesHash = first.rules_hash;
+      let group = "не зафіксовано";
+      if (baseSha && req && rulesHash) {
+        const key = baseSha + req + rulesHash;
+        if (!groups.has(key)) groups.set(key, String.fromCharCode(65 + groups.size));
+        group = groups.get(key);
+      }
+      const models = [...new Set(run.events.filter(isCall).map((event) => event.model))].join(", ");
+      const attempts = Math.max(0, ...run.events.map((event) => event.attempt || 0));
+      const minutes = (new Date(run.events.at(-1).ts) - new Date(first.ts)) / 60000;
+      return [group, run.task, { text: run.id, cls: "mono" }, { text: short(baseSha, 8), cls: "mono" }, { text: short(req, 8), cls: "mono" }, { text: short(rulesHash, 8), cls: "mono" },
+        run.external ? "наданий" : "виконавець", attempts, models, money(run.cost), minutes.toFixed(1), statusBadge(run.status)];
+    });
+    view.push(card("Порівняння запусків", el("p", "Порівнювати можна лише запуски з однаковими умовами: той самий базовий коміт, версія вимоги й відбиток правил. Такі запуски мають однакову літеру групи.", "muted"),
+      table(["Група", "Завдання", "Запуск", "База", "Вимога", "Правила", "Кандидат", "Спроб", "Моделі", "$", "Хвилин", "Статус"], compareRows)));
+
+    // Перевірки самої фабрики й журнал рішень.
+    view.push(card("Рішення людини і перевірки самої фабрики", table(["#", "Час", "Хто", "Завдання", "Подія", "Статус", "Коміт", "Примітка", "Хеш"], projectEvents.map((event) => [
+      event.seq, time(event.ts), event.actor || event.role, event.task || "", event.event, event.status || "", { text: short(event.sha), cls: "mono" }, { text: event.note || "", cls: "wrap" }, { text: short(event.hash), cls: "mono" },
+    ]))));
+    return view;
+  }
+
+  // ---------- вкладки ----------
+  const tabsNode = document.getElementById("tabs");
+  const viewNode = document.getElementById("view");
+  function currentTab() {
+    const hash = decodeURIComponent(location.hash.slice(1));
+    if (hash === "project") return "project";
+    if (taskIds.includes(hash)) return hash;
+    return taskIds[0] || "project";
+  }
+  function render() {
+    const active = currentTab();
+    tabsNode.replaceChildren();
+    for (const task of taskIds) {
+      const req = reqOf(task);
+      const latest = allRuns.find((run) => run.task === task);
+      const needs = (req && req.state !== "approved") || [...queue.values()].some((event) => event.task === task) || allRuns.some((run) => run.task === task && run.status === "AWAITING_HUMAN");
+      const tab = el("button", null, "tab" + (active === task ? " active" : ""));
+      add(tab, el("span", task), latest ? statusBadge(latest.status) : null, needs ? el("span", "● потрібна дія", "s-paused") : null);
+      tab.addEventListener("click", () => { location.hash = encodeURIComponent(task); });
+      tabsNode.append(tab);
+    }
+    const projectTab = el("button", "Проєкт: правила, витрати, черга", "tab" + (active === "project" ? " active" : ""));
+    projectTab.addEventListener("click", () => { location.hash = "project"; });
+    tabsNode.append(projectTab);
+    viewNode.replaceChildren(...(active === "project" ? projectView() : taskView(active)));
+  }
+  window.addEventListener("hashchange", render);
+  render();
+  const savedScroll = sessionStorage.getItem("factory.scroll");
+  if (savedScroll) { sessionStorage.removeItem("factory.scroll"); window.scrollTo(0, Number(savedScroll)); }
+
+  // ---------- фонові роботи й автооновлення (живий режим) ----------
+  if (live) {
+    const jobsNode = document.getElementById("jobs");
+    let stale = false;
+    async function poll() {
+      try {
+        const response = await fetch("/api/" + data.project + "/state", { headers: { "x-factory-token": live.token } });
+        const state = await response.json();
+        const running = (state.jobs || []).filter((job) => job.running);
+        const finished = (state.jobs || []).filter((job) => !job.running).slice(-2);
+        const boxes = [];
+        for (const job of [...running, ...finished]) {
+          const box = el("div", null, "card jobs");
+          add(box, add(el("div", null, "row"), el("b", job.running ? "Виконується: " + job.label : "Завершено: " + job.label),
+            job.running ? null : badge(job.exitCode === 0 ? "успішно" : "код " + job.exitCode, job.exitCode === 0 ? "s-pass" : "s-fail"), el("span", clock(job.started), "muted")),
+            job.tail ? el("pre", job.tail, "mono muted") : null);
+          boxes.push(box);
+        }
+        if (state.head !== data.chain.head || state.stopped !== data.stopped) stale = true;
+        if (stale && !dirty) return reload();
+        if (stale) {
+          const note = el("div", null, "card jobs");
+          const button = el("button", "Оновити сторінку"); button.addEventListener("click", reload);
+          add(note, el("span", "У журналі зʼявились нові події, але в тебе є незбережені зміни. "), button);
+          boxes.unshift(note);
+        }
+        jobsNode.replaceChildren(...boxes);
+      } catch {}
+      setTimeout(poll, 2500);
+    }
+    poll();
+  }
+</script>
+</body>
+</html>

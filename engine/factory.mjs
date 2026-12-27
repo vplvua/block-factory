@@ -856,8 +856,12 @@ try {
     process.exitCode = result === "REGRESSION_PASSED" ? 0 : result === "REGRESSION_FAILED" ? 1 : 2;
   }
   else if (command === "serve" && projectName) {
-    const project = loadProject(projectName);
-    serve(ROOT, project, openStore(project.storeDir), Number(flag("port") ?? 4173));
+    loadProject(projectName);
+    serve(
+      ROOT,
+      { loadProject, openStore, defaultProject: projectName, cli: fileURLToPath(import.meta.url) },
+      Number(flag("port") ?? 4173),
+    );
   } else if (command === "status" && projectName) status(projectName);
   else if (command === "verify" && projectName) verify(projectName);
   else if (command === "dashboard" && projectName) dashboard(projectName);

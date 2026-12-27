@@ -184,7 +184,15 @@ export async function runChecks(kind) {
   try {
     repeats = Number(env.FACTORY_CHECK_REPEATS) || (JSON.parse(readFileSync(join(env.FACTORY_CONTROL, "limits.json"), "utf8")).checkRepeats ?? 1);
   } catch {}
-  for (const file of readdirSync(checksDir).filter((name) => name.endsWith(".mjs")).sort()) {
+  // Виконуються лише перевірки, на які посилається вимога цього завдання:
+  // у спільній теці можуть лежати перевірки інших завдань.
+  const wanted = new Set(
+    Object.values(JSON.parse(readFileSync(join(reqDir, "requirement.json"), "utf8")).criteria)
+      .flatMap((criterion) => criterion.checks)
+      .filter((ref) => ref.startsWith(`${kind}/`))
+      .map((ref) => `${ref.slice(kind.length + 1)}.mjs`),
+  );
+  for (const file of readdirSync(checksDir).filter((name) => wanted.has(name)).sort()) {
     const id = `${kind}/${file.replace(/\.mjs$/, "")}`;
     const module = await import(pathToFileURL(join(checksDir, file)).href);
     // Кожна перевірка виконується кілька разів. Якщо результати

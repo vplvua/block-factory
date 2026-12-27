@@ -25,7 +25,7 @@ export function writeEvidence(runDir, summary) {
 
 // Читає докази запуску і звіряє їх із маніфестом та з хешем у журналі.
 export function readEvidence(runDir, expectedHash) {
-  const out = { manifest: false, ok: null, problems: [], gates: [], images: [], findings: [] };
+  const out = { manifest: false, ok: null, problems: [], gates: [], calls: [], images: [], findings: [] };
   if (!existsSync(runDir)) return out;
   const names = readdirSync(runDir).filter(listed).sort();
   const manifestPath = join(runDir, "evidence.json");
@@ -55,6 +55,19 @@ export function readEvidence(runDir, expectedHash) {
     } catch {
       continue;
     }
+    if (report.stage === "implement") {
+      out.calls.push({
+        file: name,
+        attempt: report.attempt,
+        model: report.model,
+        cost_usd: report.costUsd,
+        turns: report.turns,
+        files_read: report.filesRead ?? [],
+        files_written: report.filesWritten ?? [],
+        denials: report.denials ?? 0,
+        error: report.error ?? null,
+      });
+    }
     if (report.gate) {
       out.gates.push({
         file: name,
@@ -73,6 +86,8 @@ export function readEvidence(runDir, expectedHash) {
                 ? `кожну перевірку виконано ${report.repeats} рази, розбіжностей немає`
                 : null,
         checks: report.checks ?? [],
+        findings: report.gate === "review" ? report.findings ?? [] : [],
+        files: report.files ?? [],
         violations: report.violations ?? [],
         failures: report.failures ?? [],
       });

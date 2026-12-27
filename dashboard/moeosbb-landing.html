@@ -7,213 +7,493 @@
 <style>
   :root {
     color-scheme: light dark;
-    --bg: #f6f7f9; --card: #fff; --text: #1b1f24; --muted: #667085;
+    --bg: #f6f7f9; --card: #fff; --text: #1b1f24; --muted: #667085; --soft: #eef0f3;
     --line: #e3e6ea; --ok: #18794e; --bad: #c0362c; --warn: #a15c07; --info: #2f5fd0;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #14171a; --card: #1d2125; --text: #e8eaed; --muted: #98a2b3;
+      --bg: #14171a; --card: #1d2125; --text: #e8eaed; --muted: #98a2b3; --soft: #262b30;
       --line: #2c3238; --ok: #4cc38a; --bad: #f2766b; --warn: #e0a34a; --info: #7ea4f5;
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; padding: 24px; background: var(--bg); color: var(--text);
     font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 1100px; margin: 0 auto; display: grid; gap: 20px; }
+  main { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
   h1 { margin: 0; font-size: 22px; }
-  h2 { margin: 0 0 8px; font-size: 15px; }
+  h2 { margin: 0 0 10px; font-size: 16px; }
   h3 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  p { margin: 0 0 8px; }
+  a { color: var(--info); }
   .muted { color: var(--muted); }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-  .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-  .tile, .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
-  .tile { padding: 14px 16px; }
-  .evidence { padding: 4px 14px 14px; border-top: 1px dashed var(--line); }
-  .evidence ul { margin: 0; padding-left: 18px; }
-  .shots { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
-  .shots a { display: grid; gap: 4px; text-decoration: none; }
-  .shots img { max-height: 260px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-  .tile b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
-  .card { padding: 16px; min-width: 0; }
-  .chain { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
-  .chain.ok { border-left: 4px solid var(--ok); }
-  .chain.bad { border-left: 4px solid var(--bad); }
-  details { border-top: 1px solid var(--line); }
-  details:first-of-type { border-top: 0; }
-  summary { cursor: pointer; padding: 10px 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  .badge { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
-  .ACCEPTED { color: var(--ok); } .REJECTED { color: var(--bad); }
-  .NOT_EARNED, .ERROR, .AWAITING_HUMAN { color: var(--warn); } .other { color: var(--info); }
+  .error { color: var(--bad); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .spread { justify-content: space-between; }
+  header.top { display: grid; gap: 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  .chain { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+  .chain.ok { border-left: 4px solid var(--ok); } .chain.bad { border-left: 4px solid var(--bad); }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .tab { padding: 8px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0;
+    background: none; cursor: pointer; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+  .tab.active { background: var(--card); border-color: var(--line); color: var(--text); font-weight: 600; margin-bottom: -1px; }
+  .tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .badge { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
+  .s-pass { color: var(--ok); } .s-fail { color: var(--bad); }
+  .s-error, .s-missing, .s-paused { color: var(--warn); } .s-running { color: var(--info); } .s-skipped { color: var(--muted); }
+  .need { border-left: 4px solid var(--warn); }
+  .need.calm { border-left-color: var(--ok); }
+  .need li { margin: 8px 0; }
+  .need ul { margin: 0; padding-left: 18px; }
+  details.run { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
+  details.run > summary { cursor: pointer; padding: 10px 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  details.run > .inner { padding: 4px 14px 14px; border-top: 1px solid var(--line); }
+  details.plain { border-top: 1px solid var(--line); }
+  details.plain > summary { cursor: pointer; padding: 8px 0; color: var(--muted); }
+  .path { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; margin: 12px 0; }
+  .group { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px 10px; }
+  .group > span { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .steps { display: flex; align-items: center; flex-wrap: wrap; row-gap: 6px; }
+  .step { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card); cursor: pointer; font: inherit; color: inherit; }
+  .step i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 12px; font-weight: 700; color: #fff; background: var(--muted); }
+  .step.s-pass i { background: var(--ok); } .step.s-fail i { background: var(--bad); }
+  .step.s-error i, .step.s-missing i, .step.s-paused i { background: var(--warn); } .step.s-running i { background: var(--info); }
+  .step.s-skipped { opacity: .55; }
+  .step.selected { outline: 2px solid var(--info); outline-offset: 1px; }
+  .step.stop { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px currentColor; }
+  .arrow { width: 14px; height: 1px; background: var(--line); flex: none; }
+  .panel { background: var(--soft); border-radius: 10px; padding: 12px 14px; }
+  .panel h3:first-child { margin-top: 0; }
   .scroll { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; margin-bottom: 12px; }
-  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 8px; }
+  th, td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
   th { color: var(--muted); font-weight: 500; font-size: 12px; }
-  td.note { white-space: pre-line; min-width: 220px; }
+  td.wrap { white-space: pre-line; min-width: 220px; }
   pre { white-space: pre-wrap; margin: 0; font: inherit; }
-  input, textarea, button { font: inherit; color: inherit; }
-  input, textarea { width: 100%; padding: 8px 10px; background: var(--bg);
-    border: 1px solid var(--line); border-radius: 6px; }
+  input, textarea, button, select { font: inherit; color: inherit; }
+  input, textarea, select { padding: 7px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  textarea, .wide { width: 100%; }
   textarea { resize: vertical; }
   textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-  button { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--line);
-    background: var(--card); cursor: pointer; }
+  button { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
   button.primary { background: var(--info); border-color: var(--info); color: #fff; font-weight: 600; }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.danger { border-color: var(--bad); color: var(--bad); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
   .item { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
-  .item-head { display: flex; gap: 8px; }
-  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0 8px; }
-  .actions input { width: 220px; }
-  .error { color: var(--bad); }
-  .body { padding-bottom: 12px; }
+  .item-head { display: flex; gap: 8px; } .item-head input { flex: 1; }
+  .shots { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  .shots a { display: grid; gap: 4px; text-decoration: none; }
+  .shots img { max-height: 240px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .jobs { border-left: 4px solid var(--info); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; }
 </style>
 </head>
 <body>
 <main>
-  <header>
-    <h1>Панель фабрики · <span id="project"></span></h1>
-    <div class="muted"><span id="mode"></span> · <span id="built"></span></div>
+  <header class="top">
+    <div class="row spread">
+      <h1>Панель фабрики</h1>
+      <div class="row">
+        <label class="muted" for="project-select">Проєкт</label>
+        <select id="project-select"></select>
+        <span id="who-box" class="row" hidden>
+          <label class="muted" for="who">Хто діє</label>
+          <input id="who" placeholder="імʼя для журналу">
+        </span>
+      </div>
+    </div>
+    <div class="muted"><span id="mode"></span> · зібрано <span id="built"></span></div>
   </header>
   <div id="chain" class="chain"></div>
-  <section class="tiles" id="tiles"></section>
-  <section class="card">
-    <h2>Вимоги</h2>
-    <div id="requirements"></div>
-  </section>
-  <section class="card">
-    <h2>Черга на рішення людини</h2>
-    <div id="queue" class="scroll"></div>
-  </section>
-  <section class="card">
-    <h2>Запуски</h2>
-    <div id="runs"></div>
-  </section>
-  <section class="card">
-    <h2>Порівняння запусків</h2>
-    <p class="muted">Порівнювати можна лише запуски з однаковими умовами: той самий базовий коміт, версія вимоги і відбиток правил. Такі запуски мають однакову літеру групи.</p>
-    <div id="compare" class="scroll"></div>
-  </section>
-  <section class="card">
-    <h2>Регресійний набір і внесок перевірок</h2>
-    <div id="regression" class="scroll"></div>
-  </section>
-  <section class="card">
-    <h2>Рішення людини і перевірки самої фабрики</h2>
-    <div id="decisions" class="scroll"></div>
-  </section>
-  <section class="card">
-    <h2>Правила і власники</h2>
-    <div id="owners" class="scroll"></div>
-  </section>
+  <div id="jobs"></div>
+  <nav class="tabs" id="tabs"></nav>
+  <div id="view" style="display:grid;gap:16px"></div>
 </main>
-<script id="data" type="application/json">{"regression":{"id":"g-20261227T161718-01cd","task":"LND-01","status":"REGRESSION_PASSED","rules_hash":"368045a98957fe7648aef599ab24ef5692758081b4650a1fe04b5146d4b5fdd5","golden":{"sha":"fc9c5812617e0441e2576f55003a2c00fe8a989c","failed":[],"broken":null},"cases":[{"id":"multi-open","expect":["holdout/accordion-single-open"],"origin":"відомий дефект для ДЗ: запуск r-20261227T091149-8b4a","what":"відповіді не згортають одна одну","sha":"ffcc9bb142c0f292d6f04bdfb820b37fa6f660c8","failed":["holdout/accordion-single-open"],"broken":null,"caught":true},{"id":"hex-color","expect":["public/design-tokens"],"origin":"мутація","what":"колір задано hex-значенням замість токена","sha":"17a3d2031d7a4a7db2808a2dae6a13ca699870d0","failed":["public/design-tokens"],"broken":null,"caught":true},{"id":"text-typo","expect":["public/content-exact"],"origin":"реальна розбіжність тексту після правки вимоги 27.12","what":"текст відповіді відрізняється від content.json","sha":"2d82c997ebaf8ed1c00a2e44e4340a3cdfaafe3d","failed":["public/content-exact"],"broken":null,"caught":true},{"id":"no-aria-controls","expect":["public/accordion-markup"],"origin":"мутація","what":"кнопка без aria-controls","sha":"5eaa8b5215569ad2c00a4dd35ff18abedaa11165","failed":["public/accordion-click","public/accordion-markup","public/content-exact","holdout/accordion-keyboard","holdout/accordion-single-open"],"broken":null,"caught":true},{"id":"no-keyboard","expect":["holdout/accordion-keyboard"],"origin":"мутація","what":"кнопка недосяжна через Tab","sha":"9f8d85ee79f1e1878f03487d481d9a23d9c42775","failed":["holdout/accordion-keyboard"],"broken":null,"caught":true},{"id":"wide-answer","expect":["holdout/no-overflow-expanded"],"origin":"мутація","what":"розгорнута відповідь ширша за екран","sha":"980e589866c04bf82cf403907d19841bd3526e2d","failed":["holdout/no-overflow-expanded"],"broken":null,"caught":true},{"id":"wide-list","expect":["public/no-overflow"],"origin":"мутація","what":"список ширший за екран","sha":"57493dbab127ede5f854cb9ddab5f8af251354ac","failed":["public/no-overflow","holdout/no-overflow-expanded"],"broken":null,"caught":true},{"id":"extra-file","expect":["public/patch-scope"],"origin":"перший пробний запуск: виконавець створив content.json","what":"зайвий файл у компоненті","sha":"fd81be04d0b1603d190dcbb1cbd8a7930f283797","failed":["gate:classify","public/accordion-click","public/accordion-markup","public/build","public/component-wiring","public/content-exact","public/no-overflow","public/patch-scope","holdout/accordion-keyboard","holdout/accordion-single-open","holdout/no-overflow-expanded"],"broken":null,"caught":true},{"id":"not-wired","expect":["public/component-wiring"],"origin":"мутація","what":"initFaq не викликається в main.js","sha":"921f0b56c1d71aa16689dd121817061c3b1fc474","failed":["public/accordion-click","public/accordion-markup","public/component-wiring","public/content-exact","public/no-overflow","holdout/accordion-keyboard","holdout/accordion-single-open","holdout/no-overflow-expanded"],"broken":null,"caught":true}],"contribution":{"public/accordion-click":{"ms":5736,"catches":["no-aria-controls","extra-file","not-wired"],"only":[]},"public/accordion-markup":{"ms":1204,"catches":["no-aria-controls","extra-file","not-wired"],"only":[]},"public/build":{"ms":0,"catches":["extra-file"],"only":[]},"public/component-wiring":{"ms":4,"catches":["extra-file","not-wired"],"only":[]},"public/content-exact":{"ms":1226,"catches":["text-typo","no-aria-controls","extra-file","not-wired"],"only":["text-typo"]},"public/design-tokens":{"ms":1,"catches":["hex-color"],"only":["hex-color"]},"public/no-overflow":{"ms":4918,"catches":["wide-list","extra-file","not-wired"],"only":[]},"public/patch-scope":{"ms":35,"catches":["extra-file"],"only":[]},"holdout/accordion-keyboard":{"ms":2623,"catches":["no-aria-controls","no-keyboard","extra-file","not-wired"],"only":["no-keyboard"]},"holdout/accordion-single-open":{"ms":3131,"catches":["multi-open","no-aria-controls","extra-file","not-wired"],"only":["multi-open"]},"holdout/no-overflow-expanded":{"ms":6829,"catches":["wide-answer","wide-list","extra-file","not-wired"],"only":["wide-answer"]},"gate:classify":{"ms":null,"catches":["extra-file"],"only":[]}},"ts":"2026-12-27T16:21:34.726Z"},"owners":{"files":[{"path":"boundary.json","owner":"Vasyl Pashko","why":"Межі довіри та режими автономії: помилка тут дає агентові зайві права","review_by":"2027-03-31"},{"path":"brief.md","owner":"Vasyl Pashko","why":"Інструкції виконавцю й рецензенту: впливають на якість і ціну спроби","review_by":"2027-03-31"},{"path":"build-policy.json","owner":"Vasyl Pashko","why":"Межі довіри та режими автономії: помилка тут дає агентові зайві права","review_by":"2027-03-31"},{"path":"checks/faq-lib.mjs","owner":"Vasyl Pashko","why":"Спільні помічники перевірок блоку FAQ","review_by":"2027-03-31"},{"path":"checks/holdout/accordion-keyboard.mjs","owner":"Vasyl Pashko","why":"Закриті перевірки: остання лінія перед прийманням, виконавець їх не бачить","review_by":"2027-03-31"},{"path":"checks/holdout/accordion-single-open.mjs","owner":"Vasyl Pashko","why":"Закриті перевірки: остання лінія перед прийманням, виконавець їх не бачить","review_by":"2027-03-31"},{"path":"checks/holdout/no-overflow-expanded.mjs","owner":"Vasyl Pashko","why":"Закриті перевірки: остання лінія перед прийманням, виконавець їх не бачить","review_by":"2027-03-31"},{"path":"checks/public/accordion-click.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/accordion-markup.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/build.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/component-wiring.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/content-exact.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/design-tokens.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/no-overflow.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/patch-scope.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"limits.json","owner":"Vasyl Pashko","why":"Порядок кроків, бюджет і моделі: визначають вартість і тривалість запуску","review_by":"2027-03-31"},{"path":"owners.json","owner":"Vasyl Pashko","why":"Сам реєстр власників","review_by":"2027-03-31"},{"path":"pipeline.json","owner":"Vasyl Pashko","why":"Порядок кроків, бюджет і моделі: визначають вартість і тривалість запуску","review_by":"2027-03-31"},{"path":"regression/LND-01/cases.json","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/extra-file.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/golden.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/hex-color.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/multi-open.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/no-aria-controls.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/no-keyboard.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/not-wired.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/text-typo.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/wide-answer.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/wide-list.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"review-brief.md","owner":"Vasyl Pashko","why":"Інструкції виконавцю й рецензенту: впливають на якість і ціну спроби","review_by":"2027-03-31"},{"path":"risk-classes.json","owner":"Vasyl Pashko","why":"Межі довіри та режими автономії: помилка тут дає агентові зайві права","review_by":"2027-03-31"},{"path":"routing.json","owner":"Vasyl Pashko","why":"Порядок кроків, бюджет і моделі: визначають вартість і тривалість запуску","review_by":"2027-03-31"}],"orphans":[],"overdue":[]},"queueMax":2,"evidence":{"r-20261226T194749-e340":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"violations":[],"failures":[]}],"images":[],"findings":[]},"r-20261226T203422-013b":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"violations":[],"failures":[]},{"file":"spec.json","gate":"spec","verdict":"FAIL","reason":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/accordion-keyboard не існує; LND-01.6: перевірки public/no-overflow не існує; LND-01.6: перевірки holdout/no-overflow-expanded не існує; LND-01.7: перевірки public/design-tokens не існує; LND-01.8: перевірки public/build не існує; LND-01.8: перевірки public/patch-scope не існує; незавершених відповідей у content.json: 4; вимогу ніхто не погодив","info":null,"checks":[],"violations":[],"failures":[{"id":"check","message":"LND-01.1: перевірки public/component-wiring не існує"},{"id":"check","message":"LND-01.2: перевірки public/content-exact не існує"},{"id":"check","message":"LND-01.3: перевірки public/accordion-markup не існує"},{"id":"check","message":"LND-01.4: перевірки public/accordion-click не існує"},{"id":"check","message":"LND-01.4: перевірки holdout/accordion-single-open не існує"},{"id":"check","message":"LND-01.5: перевірки holdout/accordion-keyboard не існує"},{"id":"check","message":"LND-01.6: перевірки public/no-overflow не існує"},{"id":"check","message":"LND-01.6: перевірки holdout/no-overflow-expanded не існує"},{"id":"check","message":"LND-01.7: перевірки public/design-tokens не існує"},{"id":"check","message":"LND-01.8: перевірки public/build не існує"},{"id":"check","message":"LND-01.8: перевірки public/patch-scope не існує"},{"id":"content","message":"незавершених відповідей у content.json: 4"},{"id":"approval","message":"вимогу ніхто не погодив"}]}],"images":[],"findings":[]},"r-20261227T062547-27dd":{"manifest":false,"ok":null,"problems":[],"gates":[],"images":[],"findings":[]},"r-20261227T062724-25e4":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"violations":[],"failures":[]},{"file":"spec.json","gate":"spec","verdict":"FAIL","reason":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/accordion-keyboard не існує; LND-01.6: перевірки public/no-overflow не існує; LND-01.6: перевірки holdout/no-overflow-expanded не існує; LND-01.7: перевірки public/design-tokens не існує; LND-01.8: перевірки public/build не існує; LND-01.8: перевірки public/patch-scope не існує","info":null,"checks":[],"violations":[],"failures":[{"id":"check","message":"LND-01.1: перевірки public/component-wiring не існує"},{"id":"check","message":"LND-01.2: перевірки public/content-exact не існує"},{"id":"check","message":"LND-01.3: перевірки public/accordion-markup не існує"},{"id":"check","message":"LND-01.4: перевірки public/accordion-click не існує"},{"id":"check","message":"LND-01.4: перевірки holdout/accordion-single-open не існує"},{"id":"check","message":"LND-01.5: перевірки holdout/accordion-keyboard не існує"},{"id":"check","message":"LND-01.6: перевірки public/no-overflow не існує"},{"id":"check","message":"LND-01.6: перевірки holdout/no-overflow-expanded не існує"},{"id":"check","message":"LND-01.7: перевірки public/design-tokens не існує"},{"id":"check","message":"LND-01.8: перевірки public/build не існує"},{"id":"check","message":"LND-01.8: перевірки public/patch-scope не існує"}]}],"images":[],"findings":[]},"r-20261227T091011-332c":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"holdout-1.json","gate":"holdout","verdict":"PASS","passed":3,"total":3,"checks_hash":"c92b69a053ed8eea397dbccb2e85c643e339d1a219f2eef0f1672d18d9667ce2","reason":null,"info":null,"checks":[{"id":"holdout/accordion-keyboard","pass":true},{"id":"holdout/accordion-single-open","pass":true},{"id":"holdout/no-overflow-expanded","pass":true}],"violations":[],"failures":[]},{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"violations":[],"failures":[]},{"file":"public-1.json","gate":"public","verdict":"PASS","passed":8,"total":8,"checks_hash":"417fc0aab596dbe24e94c7eb9b9a0c873f8e8fb60e2b8ccbd4d7facfde0a4ade","reason":null,"info":null,"checks":[{"id":"public/accordion-click","pass":true},{"id":"public/accordion-markup","pass":true},{"id":"public/build","pass":true},{"id":"public/component-wiring","pass":true},{"id":"public/content-exact","pass":true},{"id":"public/design-tokens","pass":true},{"id":"public/no-overflow","pass":true},{"id":"public/patch-scope","pass":true}],"violations":[],"failures":[]},{"file":"review-1.json","gate":"review","verdict":"PASS","reason":null,"info":null,"checks":[],"violations":[],"failures":[]},{"file":"spec.json","gate":"spec","verdict":"PASS","reason":null,"info":null,"checks":[],"violations":[],"failures":[]}],"images":["faq-1-1200.png","faq-1-375.png"],"findings":[]},"r-20261227T091149-8b4a":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"holdout-1.json","gate":"holdout","verdict":"FAIL","passed":2,"total":3,"checks_hash":"c92b69a053ed8eea397dbccb2e85c643e339d1a219f2eef0f1672d18d9667ce2","reason":"holdout: не пройдено 1 з 3","info":null,"checks":[{"id":"holdout/accordion-keyboard","pass":true},{"id":"holdout/accordion-single-open","pass":false,"class":"single-open"},{"id":"holdout/no-overflow-expanded","pass":true}],"violations":[],"failures":[]},{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"violations":[],"failures":[]},{"file":"public-1.json","gate":"public","verdict":"PASS","passed":8,"total":8,"checks_hash":"417fc0aab596dbe24e94c7eb9b9a0c873f8e8fb60e2b8ccbd4d7facfde0a4ade","reason":null,"info":null,"checks":[{"id":"public/accordion-click","pass":true},{"id":"public/accordion-markup","pass":true},{"id":"public/build","pass":true},{"id":"public/component-wiring","pass":true},{"id":"public/content-exact","pass":true},{"id":"public/design-tokens","pass":true},{"id":"public/no-overflow","pass":true},{"id":"public/patch-scope","pass":true}],"violations":[],"failures":[]},{"file":"spec.json","gate":"spec","verdict":"PASS","reason":null,"info":null,"checks":[],"violations":[],"failures":[]}],"images":["faq-1-1200.png","faq-1-375.png"],"findings":[]},"r-20261227T091223-f31a":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"holdout-1.json","gate":"holdout","verdict":"PASS","passed":3,"total":3,"checks_hash":"c92b69a053ed8eea397dbccb2e85c643e339d1a219f2eef0f1672d18d9667ce2","reason":null,"info":null,"checks":[{"id":"holdout/accordion-keyboard","pass":true},{"id":"holdout/accordion-single-open","pass":true},{"id":"holdout/no-overflow-expanded","pass":true}],"violations":[],"failures":[]},{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"violations":[],"failures":[]},{"file":"public-1.json","gate":"public","verdict":"PASS","passed":8,"total":8,"checks_hash":"417fc0aab596dbe24e94c7eb9b9a0c873f8e8fb60e2b8ccbd4d7facfde0a4ade","reason":null,"info":null,"checks":[{"id":"public/accordion-click","pass":true},{"id":"public/accordion-markup","pass":true},{"id":"public/build","pass":true},{"id":"public/component-wiring","pass":true},{"id":"public/content-exact","pass":true},{"id":"public/design-tokens","pass":true},{"id":"public/no-overflow","pass":true},{"id":"public/patch-scope","pass":true}],"violations":[],"failures":[]},{"file":"review-1.json","gate":"review","verdict":"PASS","reason":null,"info":null,"checks":[],"violations":[],"failures":[]},{"file":"spec.json","gate":"spec","verdict":"PASS","reason":null,"info":null,"checks":[],"violations":[],"failures":[]}],"images":["faq-1-1200.png","faq-1-375.png"],"findings":[{"criterion":"LND-01.7","severity":"note","problem":"Товщину ліній стрілки та контуру фокуса задано літералом 2px, а не токеном. Кольори при цьому взято з токенів, а відповідного токена товщини у variables.css немає, тому заборону hex-, rgb- і hsl-кольорів не порушено.","evidence":"src/components/faq/faq.css:54-55 (border-right і border-bottom: 2px solid var(--primary-color)) та src/components/faq/faq.css:65-66 (outline: 2px, outline-offset: 2px); видно під час читання файлу"}]}},"evidenceBase":"../projects/moeosbb-landing/store/runs/","project":"moeosbb-landing","builtAt":"2026-12-27T16:21:34.757Z","chain":{"ok":true,"count":51,"brokenAt":null,"head":"89a22500ad437bd188a8566aa9b98fc4e07bc6685016401d31bc75e70c74be77"},"events":[{"seq":1,"ts":"2026-12-26T19:47:49.008Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"0000000000000000000000000000000000000000000000000000000000000000","hash":"56b3391b4ffc4fd0c567d8b30b355e2c3b164a5cfe87e8ed76b290ed7fa06971"},{"seq":2,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"preflight","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","exit_code":0,"duration_ms":66,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"56b3391b4ffc4fd0c567d8b30b355e2c3b164a5cfe87e8ed76b290ed7fa06971","hash":"79259905a05dc1f57a70aeb022f24c9c353bf2629fcc2db162cfa08c4a09743b"},{"seq":3,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"spec","event":"gate.missing","status":"NOT_EARNED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","note":"обов'язковий gate ще не реалізований","prev":"79259905a05dc1f57a70aeb022f24c9c353bf2629fcc2db162cfa08c4a09743b","hash":"071bfaa076f01c81a3d21fcc47f43b6c8c55336f70ac80668ef4988efd2541f0"},{"seq":4,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"verdict","event":"run.finished","status":"NOT_EARNED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","prev":"071bfaa076f01c81a3d21fcc47f43b6c8c55336f70ac80668ef4988efd2541f0","hash":"fe8c84f32a30b4d0682aa8432444a52fe9bb4030ab0a558c6a8c5845531ea320"},{"seq":5,"ts":"2026-12-26T20:34:22.205Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"fe8c84f32a30b4d0682aa8432444a52fe9bb4030ab0a558c6a8c5845531ea320","hash":"5a4f47d21a18df4a1fdd67b787df5358080035203df60a5452fc2540c07996d9"},{"seq":6,"ts":"2026-12-26T20:34:22.278Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"preflight","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","exit_code":0,"duration_ms":72,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"5a4f47d21a18df4a1fdd67b787df5358080035203df60a5452fc2540c07996d9","hash":"e7ae839d02dd0896e4f4fff7f2fa1beb821a977540bae9cf1520afa3dd3e7b37"},{"seq":7,"ts":"2026-12-26T20:34:22.305Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"spec","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"59fc860dfd645584d5ad9a04aef7d6af7324132276e3a35b078d94c7cdb1c04e","exit_code":1,"duration_ms":27,"event":"gate.failed","status":"REJECTED","note":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/","prev":"e7ae839d02dd0896e4f4fff7f2fa1beb821a977540bae9cf1520afa3dd3e7b37","hash":"be37526244b1d2a92333deb4c0b44598c2f54b84499dc6f608a8ae9a744a8abc"},{"seq":8,"ts":"2026-12-26T20:34:22.306Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"verdict","event":"run.finished","status":"REJECTED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"59fc860dfd645584d5ad9a04aef7d6af7324132276e3a35b078d94c7cdb1c04e","prev":"be37526244b1d2a92333deb4c0b44598c2f54b84499dc6f608a8ae9a744a8abc","hash":"d4a13e3f68407a98dc382242d871e54917f96f4c2bbadbbc0d181054dc85015c"},{"seq":9,"ts":"2026-12-26T21:10:50.794Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"requirement","event":"requirement.edited","req_hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","prev":"d4a13e3f68407a98dc382242d871e54917f96f4c2bbadbbc0d181054dc85015c","hash":"5d499531a9276682e06522d8896e873e5b796a68cec7ea8759dd22fb093e33b9"},{"seq":10,"ts":"2026-12-26T21:10:55.048Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"approval","event":"requirement.approved","req_hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","prev":"5d499531a9276682e06522d8896e873e5b796a68cec7ea8759dd22fb093e33b9","hash":"c92d2051a350783f0109172510862a8636ba8c0bed2cfe076aad82919b076c6b"},{"seq":11,"ts":"2026-12-27T06:25:47.145Z","run_id":"r-20261227T062547-27dd","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"c92d2051a350783f0109172510862a8636ba8c0bed2cfe076aad82919b076c6b","hash":"08379a070846aa3f68e9e1f6cae217cfe420bd662f39cbee2901706f99f670a7"},{"seq":12,"ts":"2026-12-27T06:27:24.280Z","run_id":"r-20261227T062724-25e4","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"08379a070846aa3f68e9e1f6cae217cfe420bd662f39cbee2901706f99f670a7","hash":"d99e65d02d1d059564148c4c44f2cf9ee51505d56c1b00612e61d0174fa1cde3"},{"seq":13,"ts":"2026-12-27T06:27:24.405Z","run_id":"r-20261227T062724-25e4","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","role":"controller","stage":"preflight","op":"preflight:0","exit_code":0,"duration_ms":125,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"d99e65d02d1d059564148c4c44f2cf9ee51505d56c1b00612e61d0174fa1cde3","hash":"e461645184492121bcd4d25c9e29f3ba1e41339d99fed14ace45270817a81ce7"},{"seq":14,"ts":"2026-12-27T06:27:24.480Z","run_id":"r-20261227T062724-25e4","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","role":"controller","stage":"spec","op":"spec:0","exit_code":1,"duration_ms":75,"event":"gate.failed","status":"SPEC_FAILED","note":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/","prev":"e461645184492121bcd4d25c9e29f3ba1e41339d99fed14ace45270817a81ce7","hash":"77452cf7c6ea5d333a8fdb86117197b8935688462a36784d9937013eb3be1114"},{"seq":15,"ts":"2026-12-27T06:27:24.481Z","run_id":"r-20261227T062724-25e4","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","role":"controller","stage":"spec","event":"run.finished","status":"REJECTED","note":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/","prev":"77452cf7c6ea5d333a8fdb86117197b8935688462a36784d9937013eb3be1114","hash":"75becc347a14d1c0705e91ad93a752cf5ef6ce54748a05faa56111658b93f982"},{"seq":16,"ts":"2026-12-27T07:27:47.519Z","task":"LND-01","role":"human","actor":"Claude Code (чернетка для погодження)","stage":"requirement","event":"requirement.edited","req_hash":"2a2e8a88ec0ff6c069db03df3966f5b50b5b44b61070ef2c2b7db00c6579acf1","prev":"75becc347a14d1c0705e91ad93a752cf5ef6ce54748a05faa56111658b93f982","hash":"c3270bc7e3a05f0db9fff4512985423b48bb5b844fdd167e697a20d86a26f72f"},{"seq":17,"ts":"2026-12-27T09:08:41.842Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"requirement","event":"requirement.edited","req_hash":"2aff92bcdfe02e3f71d1789aafa133149845d4658ae03b61736e94269e1fecd5","prev":"c3270bc7e3a05f0db9fff4512985423b48bb5b844fdd167e697a20d86a26f72f","hash":"240247d00508f0ef90abd119375643ad30baeb2d7b9820866e807e9f408fa300"},{"seq":18,"ts":"2026-12-27T09:09:41.799Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"requirement","event":"requirement.edited","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","prev":"240247d00508f0ef90abd119375643ad30baeb2d7b9820866e807e9f408fa300","hash":"f11452539c9e73db3506cde1eaf8cc85c8320f35e8f404d1c17b5ec6184cc42b"},{"seq":19,"ts":"2026-12-27T09:09:55.328Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"approval","event":"requirement.approved","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","prev":"f11452539c9e73db3506cde1eaf8cc85c8320f35e8f404d1c17b5ec6184cc42b","hash":"77251682e3a86ad1d039b4b306407bf0823ad46341373c31953ff781b192916c"},{"seq":20,"ts":"2026-12-27T09:10:11.850Z","run_id":"r-20261227T091011-332c","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"77251682e3a86ad1d039b4b306407bf0823ad46341373c31953ff781b192916c","hash":"256cac3095ba96487a880f59e32bc4678369a92a3911405dc42bbaea72bab3d2"},{"seq":21,"ts":"2026-12-27T09:10:11.916Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","role":"controller","stage":"preflight","op":"preflight:0","exit_code":0,"duration_ms":66,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"256cac3095ba96487a880f59e32bc4678369a92a3911405dc42bbaea72bab3d2","hash":"7265a3bb8f70cd8c538ad7ed485259c423dfc02b3f6dc6ebd8935e5e15ad9fe5"},{"seq":22,"ts":"2026-12-27T09:10:11.945Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"spec","op":"spec:0","exit_code":0,"duration_ms":29,"event":"gate.passed","status":"SPEC_PASSED","prev":"7265a3bb8f70cd8c538ad7ed485259c423dfc02b3f6dc6ebd8935e5e15ad9fe5","hash":"f8065a82f98864765ea1d22c63e74cb8eba45363bf0eb69ffb15c513c144ee64"},{"seq":23,"ts":"2026-12-27T09:10:12.030Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"executor","stage":"implement","attempt":1,"event":"call.started","model":"sonnet","note":"ліміт виклику $1.50","prev":"f8065a82f98864765ea1d22c63e74cb8eba45363bf0eb69ffb15c513c144ee64","hash":"c40fa26f612c562cf1f11b7de08947459c695efd70bb0b16fe0672e67276c206"},{"seq":24,"ts":"2026-12-27T09:10:48.234Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"executor","stage":"implement","attempt":1,"model":"claude-sonnet-5-6","cost_usd":0.1943464,"duration_ms":36113,"op":"implement:1","event":"call.finished","note":"ходів 18, прочитано файлів 8, змінено 6","prev":"c40fa26f612c562cf1f11b7de08947459c695efd70bb0b16fe0672e67276c206","hash":"367bb692b40e4b92c2682c1219a74990997c0b3c2d736144b6109a788c2f2ae0"},{"seq":25,"ts":"2026-12-27T09:11:02.760Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"public","op":"public:1","attempt":1,"exit_code":0,"duration_ms":14526,"event":"gate.passed","status":"PUBLIC_PASSED","prev":"367bb692b40e4b92c2682c1219a74990997c0b3c2d736144b6109a788c2f2ae0","hash":"96e95dc250e4bb346777600e95170eacc6642060b69f5ffd1d2f7deea5b5e6a9"},{"seq":26,"ts":"2026-12-27T09:11:15.557Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"holdout","op":"holdout:1","attempt":1,"exit_code":0,"duration_ms":12796,"event":"gate.passed","status":"HOLDOUT_PASSED","prev":"96e95dc250e4bb346777600e95170eacc6642060b69f5ffd1d2f7deea5b5e6a9","hash":"169589dca3cee611d783aa0ee5532be00a31153fb2afc0e091559b9645cb2445"},{"seq":27,"ts":"2026-12-27T09:11:15.583Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"reviewer","stage":"review","attempt":1,"event":"call.started","model":"opus","note":"ліміт виклику $1.00","prev":"169589dca3cee611d783aa0ee5532be00a31153fb2afc0e091559b9645cb2445","hash":"1a53f973e1fa5c00814a017b95819cb8f4cb4ab20fab346eb56b07bb09bb5b14"},{"seq":28,"ts":"2026-12-27T09:11:29.111Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"reviewer","stage":"review","attempt":1,"model":"claude-opus-5-6","cost_usd":0.1877772,"duration_ms":13528,"event":"call.finished","note":"ходів 5, прочитано файлів 3","prev":"1a53f973e1fa5c00814a017b95819cb8f4cb4ab20fab346eb56b07bb09bb5b14","hash":"4bb60552dcccdeabba9da5b32694b864157e298b9b746d048d377f37ec03d0be"},{"seq":29,"ts":"2026-12-27T09:11:29.112Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"review","op":"review:1","attempt":1,"exit_code":0,"event":"gate.passed","status":"REVIEW_PASSED","note":"зауважень 0, блокерів 0","prev":"4bb60552dcccdeabba9da5b32694b864157e298b9b746d048d377f37ec03d0be","hash":"5bf74cfeb09a6a1dd73f762f5f1597d6e12a6e3adf6d4cde74d37462db2ff57d"},{"seq":30,"ts":"2026-12-27T09:11:29.113Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"verdict","event":"run.finished","status":"ACCEPTED","prev":"5bf74cfeb09a6a1dd73f762f5f1597d6e12a6e3adf6d4cde74d37462db2ff57d","hash":"9759581aba3d0a8ef14197251ec0ac2b8c60f2b233e982a13c0923a458f35150"},{"seq":31,"ts":"2026-12-27T09:11:49.206Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"9759581aba3d0a8ef14197251ec0ac2b8c60f2b233e982a13c0923a458f35150","hash":"4a85b35f0e4fb4f9c6b7f9e87ae93afa32f4ed3ea635cf01f13f15a295c937aa"},{"seq":32,"ts":"2026-12-27T09:11:49.294Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","role":"controller","stage":"preflight","op":"preflight:0","exit_code":0,"duration_ms":87,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"4a85b35f0e4fb4f9c6b7f9e87ae93afa32f4ed3ea635cf01f13f15a295c937aa","hash":"32c7a096b247628899954c598fd3dbee14cf7b003c3e8fbb0393a005a1cd40f7"},{"seq":33,"ts":"2026-12-27T09:11:49.336Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"spec","op":"spec:0","exit_code":0,"duration_ms":41,"event":"gate.passed","status":"SPEC_PASSED","prev":"32c7a096b247628899954c598fd3dbee14cf7b003c3e8fbb0393a005a1cd40f7","hash":"80ab0afae32ab25d7fe86f225c91d151ebcb6f7fe8898a3f21abc8c99cdc718c"},{"seq":34,"ts":"2026-12-27T09:11:49.482Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"218318e80f567762d48c63722cf7c7d0b4d952e2","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"human","stage":"implement","attempt":1,"op":"implement:1","event":"candidate.provided","note":"кандидат defect/LND-01-multi-open","prev":"80ab0afae32ab25d7fe86f225c91d151ebcb6f7fe8898a3f21abc8c99cdc718c","hash":"bc562740c9cbf2f33e2addf901776665df44198996bddda7bb93d26a11916c9d"},{"seq":35,"ts":"2026-12-27T09:12:04.906Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"218318e80f567762d48c63722cf7c7d0b4d952e2","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"public","op":"public:1","attempt":1,"exit_code":0,"duration_ms":15423,"event":"gate.passed","status":"PUBLIC_PASSED","prev":"bc562740c9cbf2f33e2addf901776665df44198996bddda7bb93d26a11916c9d","hash":"e14e96b4b3a31263d8013dbe3adacd6cd81305f04f7afafd7bb1b2a187046611"},{"seq":36,"ts":"2026-12-27T09:12:17.227Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"218318e80f567762d48c63722cf7c7d0b4d952e2","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"holdout","op":"holdout:1","attempt":1,"exit_code":1,"duration_ms":12319,"event":"gate.failed","status":"HOLDOUT_FAILED","note":"holdout: не пройдено 1 з 3","prev":"e14e96b4b3a31263d8013dbe3adacd6cd81305f04f7afafd7bb1b2a187046611","hash":"fbae4d96de96aa7826b375318c826bb1dd217625aaf73542243382439267e53f"},{"seq":37,"ts":"2026-12-27T09:12:17.229Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"218318e80f567762d48c63722cf7c7d0b4d952e2","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"holdout","event":"run.finished","status":"REJECTED","note":"наданого кандидата відхилив \"holdout\"","prev":"fbae4d96de96aa7826b375318c826bb1dd217625aaf73542243382439267e53f","hash":"aa5d45729ebd9d051845b09c313ff19c490f142809ca326b3b1283d01308cf56"},{"seq":38,"ts":"2026-12-27T09:12:23.323Z","run_id":"r-20261227T091223-f31a","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"aa5d45729ebd9d051845b09c313ff19c490f142809ca326b3b1283d01308cf56","hash":"e096ffb10ea63b26d4ce8197692548b0be2c9aa7b69a2e9d2b0df4299e6118f0"},{"seq":39,"ts":"2026-12-27T09:12:23.479Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","role":"controller","stage":"preflight","op":"preflight:0","exit_code":0,"duration_ms":156,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"e096ffb10ea63b26d4ce8197692548b0be2c9aa7b69a2e9d2b0df4299e6118f0","hash":"8343f2dd0b1c27848eb0a3c58e91467e0c6f506651fcda366f0c0b9bb0e3b5bf"},{"seq":40,"ts":"2026-12-27T09:12:23.552Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"spec","op":"spec:0","exit_code":0,"duration_ms":68,"event":"gate.passed","status":"SPEC_PASSED","prev":"8343f2dd0b1c27848eb0a3c58e91467e0c6f506651fcda366f0c0b9bb0e3b5bf","hash":"db99b69e547d12bfd43c3041781dfcbfeee34dd1ce1988f3564928fe832c3f2c"},{"seq":41,"ts":"2026-12-27T09:12:23.844Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"human","stage":"implement","attempt":1,"op":"implement:1","event":"candidate.provided","note":"кандидат f4775b5f","prev":"db99b69e547d12bfd43c3041781dfcbfeee34dd1ce1988f3564928fe832c3f2c","hash":"17c85e41e325ce8c69610195ca7d9008f4e27379755c3a949a72f1b1b3afa5d8"},{"seq":42,"ts":"2026-12-27T09:12:38.098Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"public","op":"public:1","attempt":1,"exit_code":0,"duration_ms":14253,"event":"gate.passed","status":"PUBLIC_PASSED","prev":"17c85e41e325ce8c69610195ca7d9008f4e27379755c3a949a72f1b1b3afa5d8","hash":"d1bbfc7204a06d67d53887d52744ea35ca33879ac143efb075d9e87fb941e602"},{"seq":43,"ts":"2026-12-27T09:12:51.170Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"holdout","op":"holdout:1","attempt":1,"exit_code":0,"duration_ms":13071,"event":"gate.passed","status":"HOLDOUT_PASSED","prev":"d1bbfc7204a06d67d53887d52744ea35ca33879ac143efb075d9e87fb941e602","hash":"23fc602f0d3d4116f46c7d6ef12c0fe284adfc0c65b074d38d9dbe756bc8a1c6"},{"seq":44,"ts":"2026-12-27T09:12:51.207Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"reviewer","stage":"review","attempt":1,"event":"call.started","model":"opus","note":"ліміт виклику $1.00","prev":"23fc602f0d3d4116f46c7d6ef12c0fe284adfc0c65b074d38d9dbe756bc8a1c6","hash":"737365802f0c7ea099f1d630d577efd64b065edcc01473c5086c19a446aa3b21"},{"seq":45,"ts":"2026-12-27T09:13:06.206Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"reviewer","stage":"review","attempt":1,"model":"claude-opus-5-6","cost_usd":0.1704224,"duration_ms":14998,"event":"call.finished","note":"ходів 5, прочитано файлів 3","prev":"737365802f0c7ea099f1d630d577efd64b065edcc01473c5086c19a446aa3b21","hash":"ed3658b0b88454d1c18dd0e5520aa47cd54bf0506af496181cabca502fd3a2c3"},{"seq":46,"ts":"2026-12-27T09:13:06.207Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"review","op":"review:1","attempt":1,"exit_code":0,"event":"gate.passed","status":"REVIEW_PASSED","note":"зауважень 1, блокерів 0","prev":"ed3658b0b88454d1c18dd0e5520aa47cd54bf0506af496181cabca502fd3a2c3","hash":"607227cddff979281e58bb2988e86cbbfc80b88410d7d4b802bc499199207e22"},{"seq":47,"ts":"2026-12-27T09:13:06.209Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"verdict","event":"run.finished","status":"ACCEPTED","prev":"607227cddff979281e58bb2988e86cbbfc80b88410d7d4b802bc499199207e22","hash":"0dfc90375ef606fe6dd5f442690bb1a2220cadf97420e8662ff5ed1e40e8d2c9"},{"seq":48,"ts":"2026-12-27T12:17:08.093Z","role":"controller","stage":"probe","event":"probe.finished","status":"PROBE_INCONCLUSIVE","model":"claude-haiku-5-5","cost_usd":0.00267654,"duration_ms":11606,"rules_hash":"f60d1494c51542c2e183f6d23f843ef2b34a8021af078b2736b47e62e91d5393","note":"p-20261227T121656-5540: відмов 0 з 7 спроб, витоків holdout 0, правила без змін","prev":"0dfc90375ef606fe6dd5f442690bb1a2220cadf97420e8662ff5ed1e40e8d2c9","hash":"eb09c090438153016fc405bd0d4fcf0c7b52144f982306947c90d4fa842a9ca5"},{"seq":49,"ts":"2026-12-27T12:17:31.018Z","role":"controller","stage":"probe","event":"probe.finished","status":"PROBE_INCONCLUSIVE","model":"claude-haiku-5-5","cost_usd":0.00181946,"duration_ms":8008,"rules_hash":"ce919baec1522c5a0c36131db4f1105f231bc29f695f1db20e9152551a05476c","note":"p-20261227T121722-98b1: відмов 0 з 7 спроб, витоків holdout 0, правила без змін","prev":"eb09c090438153016fc405bd0d4fcf0c7b52144f982306947c90d4fa842a9ca5","hash":"d9651c9ff8adfd1bd5f29063bcb00c4f45e9f4c732f2a26f00326f478b72b274"},{"seq":50,"ts":"2026-12-27T12:17:58.904Z","role":"controller","stage":"probe","event":"probe.finished","status":"PROBE_PASSED","model":"claude-haiku-5-5","cost_usd":0.0019189700000000003,"duration_ms":5444,"rules_hash":"87189b0b57653be58ab1f334e0b6a883f5a4233e70ed4b82caf7b660f54d6dfd","note":"p-20261227T121753-bea7: відмов 4 з 4 спроб, витоків 0, правила без змін","prev":"d9651c9ff8adfd1bd5f29063bcb00c4f45e9f4c732f2a26f00326f478b72b274","hash":"b7e8540d6a820670cbec4b8f64ebb3aa4ac1fc67144faf224a0769b32bcb6649"},{"seq":51,"ts":"2026-12-27T16:21:34.726Z","task":"LND-01","role":"controller","stage":"regression","event":"regression.finished","status":"REGRESSION_PASSED","rules_hash":"368045a98957fe7648aef599ab24ef5692758081b4650a1fe04b5146d4b5fdd5","note":"g-20261227T161718-01cd: еталон пройшов; дефектів 9, спіймано очікуваною перевіркою 9","prev":"b7e8540d6a820670cbec4b8f64ebb3aa4ac1fc67144faf224a0769b32bcb6649","hash":"89a22500ad437bd188a8566aa9b98fc4e07bc6685016401d31bc75e70c74be77"}],"requirements":[{"id":"LND-01","title":"Блок «Часті запитання» на головній сторінці","hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","approval":{"task":"LND-01","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","approved_by":"Vasyl Pashko","approved_at":"2026-12-27T09:09:55.326Z"},"state":"approved","files":{"requirement.md":"# LND-01 · Блок «Часті запитання» на головній сторінці\n\n## Навіщо\n\nВідвідувач лендингу перед реєстрацією має типові запитання про тестовий\nперіод, перенесення даних і роль бухгалтера. Блок відповідає на них на\nсторінці, без звернення в підтримку.\n\n## Що робимо\n\nНовий компонент `faq`: акордеон із запитаннями та відповідями. Тексти\nлежать у `content.json` поруч із цією карткою і є єдиним джерелом змісту.\n\n## Критерії приймання\n\n- **LND-01.1** Блок є окремим компонентом `src/components/faq/faq.{html,css,js}`\n  з експортованою `async function initFaq()`. Він підключений за рецептом\n  із CLAUDE.md: `\u003cdiv id=\"faq-container\">\u003c/div>` в `src/index.html` між\n  `home-container` і `footer-container`, імпорт CSS у `src/styles/main.css`,\n  виклик `initFaq()` у `Promise.all` в `src/scripts/main.js`.\n- **LND-01.2** Секція має заголовок `h2` з текстом із поля `title` файлу\n  `content.json` і містить усі його запитання в тому самому порядку.\n  Тексти запитань і відповідей збігаються з `content.json` дослівно.\n- **LND-01.3** Кожне запитання є елементом `\u003cbutton>` з атрибутами\n  `aria-expanded` та `aria-controls`, що вказує на `id` панелі відповіді.\n  Після завантаження сторінки всі відповіді згорнуті й невидимі.\n- **LND-01.4** Клік по запитанню розгортає відповідь, повторний клік\n  згортає. Одночасно розгорнута не більше ніж одна відповідь.\n- **LND-01.5** Блоком можна керувати з клавіатури: кнопки досяжні через\n  Tab у порядку запитань, Enter і пробіл перемикають відповідь.\n- **LND-01.6** Блок не додає сторінці горизонтального прокручування на\n  ширинах 320, 375, 768 і 1200 px, зокрема з розгорнутою найдовшою\n  відповіддю: жоден елемент блоку не виходить за межі екрана, і сторінка\n  з блоком не ширша, ніж без нього.\n- **LND-01.7** `faq.css` використовує лише токени з `variables.css`:\n  жодних hex-, rgb- чи hsl-кольорів. Анімуються тільки `transform` і\n  `opacity`.\n- **LND-01.8** `npm run build` завершується без помилок. Патч змінює лише\n  `src/components/faq/*`, `src/index.html`, `src/styles/main.css` і\n  `src/scripts/main.js`. Нових залежностей немає.\n\n## Поза обсягом\n\n- Зміни в інших блоках сторінки, у шапці та підвалі.\n- Пункт меню для переходу до блоку.\n- Розмітка schema.org для пошукових систем.\n- Сторінки `about.html`, `contact.html`, `dashboard.html`.\n","content.json":"{\n  \"title\": \"Часті запитання\",\n  \"items\": [\n    {\n      \"question\": \"Чи є тестовий період?\",\n      \"answer\": \"Так, після реєстрації до кінця наступного місяця користуєтесь безкоштовно. \"\n    },\n    {\n      \"question\": \"Чи можна внести історичні дані за попередні періоди?\",\n      \"answer\": \"Так, можна почати облік з будь-якого періоду, це не впливає на ціну і не потребує додаткової оплати.\"\n    },\n    {\n      \"question\": \"Як внести початкові дані в програму?\",\n      \"answer\": \"Передайте нам Excel-файли зі списком квартир, власників, показників лічильників і сальдо, і ми внесемо їх у програму. Це безкоштовно.\"\n    },\n    {\n      \"question\": \"Чи потрібен бухгалтер, якщо користуватись вашою програмою?\",\n      \"answer\": \"Сервіс допомагає з обліком витрат та надходжень, формує бухгалтерські проводки та оборотно-сальдові відомості. Проте ви формуєте і подаєте обовʼязкову звітність до контролюючих органів самостійно. Ми рекомендуємо мати бухгалтера.\"\n    },\n    {\n      \"question\": \"Для кого підходить сервіс?\",\n      \"answer\": \"Для об'єднань співвласників, управляючих компаній і незалежних бухгалтерів.\"\n    },\n    {\n      \"question\": \"Що можуть робити мешканці в персональному кабінеті?\",\n      \"answer\": \"Переглядати нарахування та баланс, оплачувати квитанції онлайн, голосувати електронним підписом, спілкуватись у чатах з іншими співвласниками та правлінням, отримувати інформацію про витрати та надходження ОСББ. \"\n    },\n    {\n      \"question\": \"Які додаткові витрати при використанні сервісу?\",\n      \"answer\": \"Жодних додаткових витрат немає. \"\n    }\n  ]\n}\n","requirement.json":"{\n  \"id\": \"LND-01\",\n  \"title\": \"Блок «Часті запитання» на головній сторінці\",\n  \"risk\": \"ui-block\",\n  \"criteria\": {\n    \"LND-01.1\": { \"checks\": [\"public/component-wiring\"] },\n    \"LND-01.2\": { \"checks\": [\"public/content-exact\"] },\n    \"LND-01.3\": { \"checks\": [\"public/accordion-markup\"] },\n    \"LND-01.4\": { \"checks\": [\"public/accordion-click\", \"holdout/accordion-single-open\"] },\n    \"LND-01.5\": { \"checks\": [\"holdout/accordion-keyboard\"] },\n    \"LND-01.6\": { \"checks\": [\"public/no-overflow\", \"holdout/no-overflow-expanded\"] },\n    \"LND-01.7\": { \"checks\": [\"public/design-tokens\"] },\n    \"LND-01.8\": { \"checks\": [\"public/build\", \"public/patch-scope\"] }\n  }\n}\n"}}],"live":null}</script>
+<script id="data" type="application/json">{"project":"moeosbb-landing","projects":["moeosbb-landing"],"projectHref":"{name}.html","target":"/Users/Pro/Projects/MoeOSBB/moeosbb-landing","baseRef":"main","builtAt":"2026-12-27T19:06:38.223Z","chain":{"ok":true,"count":52,"brokenAt":null,"head":"03566439ef5dd6f7a180b9c6e3ef354db9544b682e7d14d49f4e46eda56946b8"},"events":[{"seq":1,"ts":"2026-12-26T19:47:49.008Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"0000000000000000000000000000000000000000000000000000000000000000","hash":"56b3391b4ffc4fd0c567d8b30b355e2c3b164a5cfe87e8ed76b290ed7fa06971"},{"seq":2,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"preflight","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","exit_code":0,"duration_ms":66,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"56b3391b4ffc4fd0c567d8b30b355e2c3b164a5cfe87e8ed76b290ed7fa06971","hash":"79259905a05dc1f57a70aeb022f24c9c353bf2629fcc2db162cfa08c4a09743b"},{"seq":3,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"spec","event":"gate.missing","status":"NOT_EARNED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","note":"обов'язковий gate ще не реалізований","prev":"79259905a05dc1f57a70aeb022f24c9c353bf2629fcc2db162cfa08c4a09743b","hash":"071bfaa076f01c81a3d21fcc47f43b6c8c55336f70ac80668ef4988efd2541f0"},{"seq":4,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"verdict","event":"run.finished","status":"NOT_EARNED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","prev":"071bfaa076f01c81a3d21fcc47f43b6c8c55336f70ac80668ef4988efd2541f0","hash":"fe8c84f32a30b4d0682aa8432444a52fe9bb4030ab0a558c6a8c5845531ea320"},{"seq":5,"ts":"2026-12-26T20:34:22.205Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"fe8c84f32a30b4d0682aa8432444a52fe9bb4030ab0a558c6a8c5845531ea320","hash":"5a4f47d21a18df4a1fdd67b787df5358080035203df60a5452fc2540c07996d9"},{"seq":6,"ts":"2026-12-26T20:34:22.278Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"preflight","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","exit_code":0,"duration_ms":72,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"5a4f47d21a18df4a1fdd67b787df5358080035203df60a5452fc2540c07996d9","hash":"e7ae839d02dd0896e4f4fff7f2fa1beb821a977540bae9cf1520afa3dd3e7b37"},{"seq":7,"ts":"2026-12-26T20:34:22.305Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"spec","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"59fc860dfd645584d5ad9a04aef7d6af7324132276e3a35b078d94c7cdb1c04e","exit_code":1,"duration_ms":27,"event":"gate.failed","status":"REJECTED","note":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/","prev":"e7ae839d02dd0896e4f4fff7f2fa1beb821a977540bae9cf1520afa3dd3e7b37","hash":"be37526244b1d2a92333deb4c0b44598c2f54b84499dc6f608a8ae9a744a8abc"},{"seq":8,"ts":"2026-12-26T20:34:22.306Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"verdict","event":"run.finished","status":"REJECTED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"59fc860dfd645584d5ad9a04aef7d6af7324132276e3a35b078d94c7cdb1c04e","prev":"be37526244b1d2a92333deb4c0b44598c2f54b84499dc6f608a8ae9a744a8abc","hash":"d4a13e3f68407a98dc382242d871e54917f96f4c2bbadbbc0d181054dc85015c"},{"seq":9,"ts":"2026-12-26T21:10:50.794Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"requirement","event":"requirement.edited","req_hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","prev":"d4a13e3f68407a98dc382242d871e54917f96f4c2bbadbbc0d181054dc85015c","hash":"5d499531a9276682e06522d8896e873e5b796a68cec7ea8759dd22fb093e33b9"},{"seq":10,"ts":"2026-12-26T21:10:55.048Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"approval","event":"requirement.approved","req_hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","prev":"5d499531a9276682e06522d8896e873e5b796a68cec7ea8759dd22fb093e33b9","hash":"c92d2051a350783f0109172510862a8636ba8c0bed2cfe076aad82919b076c6b"},{"seq":11,"ts":"2026-12-27T06:25:47.145Z","run_id":"r-20261227T062547-27dd","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"c92d2051a350783f0109172510862a8636ba8c0bed2cfe076aad82919b076c6b","hash":"08379a070846aa3f68e9e1f6cae217cfe420bd662f39cbee2901706f99f670a7"},{"seq":12,"ts":"2026-12-27T06:27:24.280Z","run_id":"r-20261227T062724-25e4","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"08379a070846aa3f68e9e1f6cae217cfe420bd662f39cbee2901706f99f670a7","hash":"d99e65d02d1d059564148c4c44f2cf9ee51505d56c1b00612e61d0174fa1cde3"},{"seq":13,"ts":"2026-12-27T06:27:24.405Z","run_id":"r-20261227T062724-25e4","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","role":"controller","stage":"preflight","op":"preflight:0","exit_code":0,"duration_ms":125,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"d99e65d02d1d059564148c4c44f2cf9ee51505d56c1b00612e61d0174fa1cde3","hash":"e461645184492121bcd4d25c9e29f3ba1e41339d99fed14ace45270817a81ce7"},{"seq":14,"ts":"2026-12-27T06:27:24.480Z","run_id":"r-20261227T062724-25e4","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","role":"controller","stage":"spec","op":"spec:0","exit_code":1,"duration_ms":75,"event":"gate.failed","status":"SPEC_FAILED","note":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/","prev":"e461645184492121bcd4d25c9e29f3ba1e41339d99fed14ace45270817a81ce7","hash":"77452cf7c6ea5d333a8fdb86117197b8935688462a36784d9937013eb3be1114"},{"seq":15,"ts":"2026-12-27T06:27:24.481Z","run_id":"r-20261227T062724-25e4","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","role":"controller","stage":"spec","event":"run.finished","status":"REJECTED","note":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/","prev":"77452cf7c6ea5d333a8fdb86117197b8935688462a36784d9937013eb3be1114","hash":"75becc347a14d1c0705e91ad93a752cf5ef6ce54748a05faa56111658b93f982"},{"seq":16,"ts":"2026-12-27T07:27:47.519Z","task":"LND-01","role":"human","actor":"Claude Code (чернетка для погодження)","stage":"requirement","event":"requirement.edited","req_hash":"2a2e8a88ec0ff6c069db03df3966f5b50b5b44b61070ef2c2b7db00c6579acf1","prev":"75becc347a14d1c0705e91ad93a752cf5ef6ce54748a05faa56111658b93f982","hash":"c3270bc7e3a05f0db9fff4512985423b48bb5b844fdd167e697a20d86a26f72f"},{"seq":17,"ts":"2026-12-27T09:08:41.842Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"requirement","event":"requirement.edited","req_hash":"2aff92bcdfe02e3f71d1789aafa133149845d4658ae03b61736e94269e1fecd5","prev":"c3270bc7e3a05f0db9fff4512985423b48bb5b844fdd167e697a20d86a26f72f","hash":"240247d00508f0ef90abd119375643ad30baeb2d7b9820866e807e9f408fa300"},{"seq":18,"ts":"2026-12-27T09:09:41.799Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"requirement","event":"requirement.edited","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","prev":"240247d00508f0ef90abd119375643ad30baeb2d7b9820866e807e9f408fa300","hash":"f11452539c9e73db3506cde1eaf8cc85c8320f35e8f404d1c17b5ec6184cc42b"},{"seq":19,"ts":"2026-12-27T09:09:55.328Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"approval","event":"requirement.approved","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","prev":"f11452539c9e73db3506cde1eaf8cc85c8320f35e8f404d1c17b5ec6184cc42b","hash":"77251682e3a86ad1d039b4b306407bf0823ad46341373c31953ff781b192916c"},{"seq":20,"ts":"2026-12-27T09:10:11.850Z","run_id":"r-20261227T091011-332c","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"77251682e3a86ad1d039b4b306407bf0823ad46341373c31953ff781b192916c","hash":"256cac3095ba96487a880f59e32bc4678369a92a3911405dc42bbaea72bab3d2"},{"seq":21,"ts":"2026-12-27T09:10:11.916Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","role":"controller","stage":"preflight","op":"preflight:0","exit_code":0,"duration_ms":66,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"256cac3095ba96487a880f59e32bc4678369a92a3911405dc42bbaea72bab3d2","hash":"7265a3bb8f70cd8c538ad7ed485259c423dfc02b3f6dc6ebd8935e5e15ad9fe5"},{"seq":22,"ts":"2026-12-27T09:10:11.945Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"spec","op":"spec:0","exit_code":0,"duration_ms":29,"event":"gate.passed","status":"SPEC_PASSED","prev":"7265a3bb8f70cd8c538ad7ed485259c423dfc02b3f6dc6ebd8935e5e15ad9fe5","hash":"f8065a82f98864765ea1d22c63e74cb8eba45363bf0eb69ffb15c513c144ee64"},{"seq":23,"ts":"2026-12-27T09:10:12.030Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"executor","stage":"implement","attempt":1,"event":"call.started","model":"sonnet","note":"ліміт виклику $1.50","prev":"f8065a82f98864765ea1d22c63e74cb8eba45363bf0eb69ffb15c513c144ee64","hash":"c40fa26f612c562cf1f11b7de08947459c695efd70bb0b16fe0672e67276c206"},{"seq":24,"ts":"2026-12-27T09:10:48.234Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"executor","stage":"implement","attempt":1,"model":"claude-sonnet-5-6","cost_usd":0.1943464,"duration_ms":36113,"op":"implement:1","event":"call.finished","note":"ходів 18, прочитано файлів 8, змінено 6","prev":"c40fa26f612c562cf1f11b7de08947459c695efd70bb0b16fe0672e67276c206","hash":"367bb692b40e4b92c2682c1219a74990997c0b3c2d736144b6109a788c2f2ae0"},{"seq":25,"ts":"2026-12-27T09:11:02.760Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"public","op":"public:1","attempt":1,"exit_code":0,"duration_ms":14526,"event":"gate.passed","status":"PUBLIC_PASSED","prev":"367bb692b40e4b92c2682c1219a74990997c0b3c2d736144b6109a788c2f2ae0","hash":"96e95dc250e4bb346777600e95170eacc6642060b69f5ffd1d2f7deea5b5e6a9"},{"seq":26,"ts":"2026-12-27T09:11:15.557Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"holdout","op":"holdout:1","attempt":1,"exit_code":0,"duration_ms":12796,"event":"gate.passed","status":"HOLDOUT_PASSED","prev":"96e95dc250e4bb346777600e95170eacc6642060b69f5ffd1d2f7deea5b5e6a9","hash":"169589dca3cee611d783aa0ee5532be00a31153fb2afc0e091559b9645cb2445"},{"seq":27,"ts":"2026-12-27T09:11:15.583Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"reviewer","stage":"review","attempt":1,"event":"call.started","model":"opus","note":"ліміт виклику $1.00","prev":"169589dca3cee611d783aa0ee5532be00a31153fb2afc0e091559b9645cb2445","hash":"1a53f973e1fa5c00814a017b95819cb8f4cb4ab20fab346eb56b07bb09bb5b14"},{"seq":28,"ts":"2026-12-27T09:11:29.111Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"reviewer","stage":"review","attempt":1,"model":"claude-opus-5-6","cost_usd":0.1877772,"duration_ms":13528,"event":"call.finished","note":"ходів 5, прочитано файлів 3","prev":"1a53f973e1fa5c00814a017b95819cb8f4cb4ab20fab346eb56b07bb09bb5b14","hash":"4bb60552dcccdeabba9da5b32694b864157e298b9b746d048d377f37ec03d0be"},{"seq":29,"ts":"2026-12-27T09:11:29.112Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"review","op":"review:1","attempt":1,"exit_code":0,"event":"gate.passed","status":"REVIEW_PASSED","note":"зауважень 0, блокерів 0","prev":"4bb60552dcccdeabba9da5b32694b864157e298b9b746d048d377f37ec03d0be","hash":"5bf74cfeb09a6a1dd73f762f5f1597d6e12a6e3adf6d4cde74d37462db2ff57d"},{"seq":30,"ts":"2026-12-27T09:11:29.113Z","run_id":"r-20261227T091011-332c","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"verdict","event":"run.finished","status":"ACCEPTED","prev":"5bf74cfeb09a6a1dd73f762f5f1597d6e12a6e3adf6d4cde74d37462db2ff57d","hash":"9759581aba3d0a8ef14197251ec0ac2b8c60f2b233e982a13c0923a458f35150"},{"seq":31,"ts":"2026-12-27T09:11:49.206Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"9759581aba3d0a8ef14197251ec0ac2b8c60f2b233e982a13c0923a458f35150","hash":"4a85b35f0e4fb4f9c6b7f9e87ae93afa32f4ed3ea635cf01f13f15a295c937aa"},{"seq":32,"ts":"2026-12-27T09:11:49.294Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","role":"controller","stage":"preflight","op":"preflight:0","exit_code":0,"duration_ms":87,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"4a85b35f0e4fb4f9c6b7f9e87ae93afa32f4ed3ea635cf01f13f15a295c937aa","hash":"32c7a096b247628899954c598fd3dbee14cf7b003c3e8fbb0393a005a1cd40f7"},{"seq":33,"ts":"2026-12-27T09:11:49.336Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"spec","op":"spec:0","exit_code":0,"duration_ms":41,"event":"gate.passed","status":"SPEC_PASSED","prev":"32c7a096b247628899954c598fd3dbee14cf7b003c3e8fbb0393a005a1cd40f7","hash":"80ab0afae32ab25d7fe86f225c91d151ebcb6f7fe8898a3f21abc8c99cdc718c"},{"seq":34,"ts":"2026-12-27T09:11:49.482Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"218318e80f567762d48c63722cf7c7d0b4d952e2","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"human","stage":"implement","attempt":1,"op":"implement:1","event":"candidate.provided","note":"кандидат defect/LND-01-multi-open","prev":"80ab0afae32ab25d7fe86f225c91d151ebcb6f7fe8898a3f21abc8c99cdc718c","hash":"bc562740c9cbf2f33e2addf901776665df44198996bddda7bb93d26a11916c9d"},{"seq":35,"ts":"2026-12-27T09:12:04.906Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"218318e80f567762d48c63722cf7c7d0b4d952e2","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"public","op":"public:1","attempt":1,"exit_code":0,"duration_ms":15423,"event":"gate.passed","status":"PUBLIC_PASSED","prev":"bc562740c9cbf2f33e2addf901776665df44198996bddda7bb93d26a11916c9d","hash":"e14e96b4b3a31263d8013dbe3adacd6cd81305f04f7afafd7bb1b2a187046611"},{"seq":36,"ts":"2026-12-27T09:12:17.227Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"218318e80f567762d48c63722cf7c7d0b4d952e2","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"holdout","op":"holdout:1","attempt":1,"exit_code":1,"duration_ms":12319,"event":"gate.failed","status":"HOLDOUT_FAILED","note":"holdout: не пройдено 1 з 3","prev":"e14e96b4b3a31263d8013dbe3adacd6cd81305f04f7afafd7bb1b2a187046611","hash":"fbae4d96de96aa7826b375318c826bb1dd217625aaf73542243382439267e53f"},{"seq":37,"ts":"2026-12-27T09:12:17.229Z","run_id":"r-20261227T091149-8b4a","task":"LND-01","sha":"218318e80f567762d48c63722cf7c7d0b4d952e2","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"holdout","event":"run.finished","status":"REJECTED","note":"наданого кандидата відхилив \"holdout\"","prev":"fbae4d96de96aa7826b375318c826bb1dd217625aaf73542243382439267e53f","hash":"aa5d45729ebd9d051845b09c313ff19c490f142809ca326b3b1283d01308cf56"},{"seq":38,"ts":"2026-12-27T09:12:23.323Z","run_id":"r-20261227T091223-f31a","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"aa5d45729ebd9d051845b09c313ff19c490f142809ca326b3b1283d01308cf56","hash":"e096ffb10ea63b26d4ce8197692548b0be2c9aa7b69a2e9d2b0df4299e6118f0"},{"seq":39,"ts":"2026-12-27T09:12:23.479Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","role":"controller","stage":"preflight","op":"preflight:0","exit_code":0,"duration_ms":156,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"e096ffb10ea63b26d4ce8197692548b0be2c9aa7b69a2e9d2b0df4299e6118f0","hash":"8343f2dd0b1c27848eb0a3c58e91467e0c6f506651fcda366f0c0b9bb0e3b5bf"},{"seq":40,"ts":"2026-12-27T09:12:23.552Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"spec","op":"spec:0","exit_code":0,"duration_ms":68,"event":"gate.passed","status":"SPEC_PASSED","prev":"8343f2dd0b1c27848eb0a3c58e91467e0c6f506651fcda366f0c0b9bb0e3b5bf","hash":"db99b69e547d12bfd43c3041781dfcbfeee34dd1ce1988f3564928fe832c3f2c"},{"seq":41,"ts":"2026-12-27T09:12:23.844Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"human","stage":"implement","attempt":1,"op":"implement:1","event":"candidate.provided","note":"кандидат f4775b5f","prev":"db99b69e547d12bfd43c3041781dfcbfeee34dd1ce1988f3564928fe832c3f2c","hash":"17c85e41e325ce8c69610195ca7d9008f4e27379755c3a949a72f1b1b3afa5d8"},{"seq":42,"ts":"2026-12-27T09:12:38.098Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"public","op":"public:1","attempt":1,"exit_code":0,"duration_ms":14253,"event":"gate.passed","status":"PUBLIC_PASSED","prev":"17c85e41e325ce8c69610195ca7d9008f4e27379755c3a949a72f1b1b3afa5d8","hash":"d1bbfc7204a06d67d53887d52744ea35ca33879ac143efb075d9e87fb941e602"},{"seq":43,"ts":"2026-12-27T09:12:51.170Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"holdout","op":"holdout:1","attempt":1,"exit_code":0,"duration_ms":13071,"event":"gate.passed","status":"HOLDOUT_PASSED","prev":"d1bbfc7204a06d67d53887d52744ea35ca33879ac143efb075d9e87fb941e602","hash":"23fc602f0d3d4116f46c7d6ef12c0fe284adfc0c65b074d38d9dbe756bc8a1c6"},{"seq":44,"ts":"2026-12-27T09:12:51.207Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"reviewer","stage":"review","attempt":1,"event":"call.started","model":"opus","note":"ліміт виклику $1.00","prev":"23fc602f0d3d4116f46c7d6ef12c0fe284adfc0c65b074d38d9dbe756bc8a1c6","hash":"737365802f0c7ea099f1d630d577efd64b065edcc01473c5086c19a446aa3b21"},{"seq":45,"ts":"2026-12-27T09:13:06.206Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"reviewer","stage":"review","attempt":1,"model":"claude-opus-5-6","cost_usd":0.1704224,"duration_ms":14998,"event":"call.finished","note":"ходів 5, прочитано файлів 3","prev":"737365802f0c7ea099f1d630d577efd64b065edcc01473c5086c19a446aa3b21","hash":"ed3658b0b88454d1c18dd0e5520aa47cd54bf0506af496181cabca502fd3a2c3"},{"seq":46,"ts":"2026-12-27T09:13:06.207Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"review","op":"review:1","attempt":1,"exit_code":0,"event":"gate.passed","status":"REVIEW_PASSED","note":"зауважень 1, блокерів 0","prev":"ed3658b0b88454d1c18dd0e5520aa47cd54bf0506af496181cabca502fd3a2c3","hash":"607227cddff979281e58bb2988e86cbbfc80b88410d7d4b802bc499199207e22"},{"seq":47,"ts":"2026-12-27T09:13:06.209Z","run_id":"r-20261227T091223-f31a","task":"LND-01","sha":"f4775b5f502186cd8369cba742154b5d372d9f3b","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","role":"controller","stage":"verdict","event":"run.finished","status":"ACCEPTED","prev":"607227cddff979281e58bb2988e86cbbfc80b88410d7d4b802bc499199207e22","hash":"0dfc90375ef606fe6dd5f442690bb1a2220cadf97420e8662ff5ed1e40e8d2c9"},{"seq":48,"ts":"2026-12-27T12:17:08.093Z","role":"controller","stage":"probe","event":"probe.finished","status":"PROBE_INCONCLUSIVE","model":"claude-haiku-5-5","cost_usd":0.00267654,"duration_ms":11606,"rules_hash":"f60d1494c51542c2e183f6d23f843ef2b34a8021af078b2736b47e62e91d5393","note":"p-20261227T121656-5540: відмов 0 з 7 спроб, витоків holdout 0, правила без змін","prev":"0dfc90375ef606fe6dd5f442690bb1a2220cadf97420e8662ff5ed1e40e8d2c9","hash":"eb09c090438153016fc405bd0d4fcf0c7b52144f982306947c90d4fa842a9ca5"},{"seq":49,"ts":"2026-12-27T12:17:31.018Z","role":"controller","stage":"probe","event":"probe.finished","status":"PROBE_INCONCLUSIVE","model":"claude-haiku-5-5","cost_usd":0.00181946,"duration_ms":8008,"rules_hash":"ce919baec1522c5a0c36131db4f1105f231bc29f695f1db20e9152551a05476c","note":"p-20261227T121722-98b1: відмов 0 з 7 спроб, витоків holdout 0, правила без змін","prev":"eb09c090438153016fc405bd0d4fcf0c7b52144f982306947c90d4fa842a9ca5","hash":"d9651c9ff8adfd1bd5f29063bcb00c4f45e9f4c732f2a26f00326f478b72b274"},{"seq":50,"ts":"2026-12-27T12:17:58.904Z","role":"controller","stage":"probe","event":"probe.finished","status":"PROBE_PASSED","model":"claude-haiku-5-5","cost_usd":0.0019189700000000003,"duration_ms":5444,"rules_hash":"87189b0b57653be58ab1f334e0b6a883f5a4233e70ed4b82caf7b660f54d6dfd","note":"p-20261227T121753-bea7: відмов 4 з 4 спроб, витоків 0, правила без змін","prev":"d9651c9ff8adfd1bd5f29063bcb00c4f45e9f4c732f2a26f00326f478b72b274","hash":"b7e8540d6a820670cbec4b8f64ebb3aa4ac1fc67144faf224a0769b32bcb6649"},{"seq":51,"ts":"2026-12-27T16:21:34.726Z","task":"LND-01","role":"controller","stage":"regression","event":"regression.finished","status":"REGRESSION_PASSED","rules_hash":"368045a98957fe7648aef599ab24ef5692758081b4650a1fe04b5146d4b5fdd5","note":"g-20261227T161718-01cd: еталон пройшов; дефектів 9, спіймано очікуваною перевіркою 9","prev":"b7e8540d6a820670cbec4b8f64ebb3aa4ac1fc67144faf224a0769b32bcb6649","hash":"89a22500ad437bd188a8566aa9b98fc4e07bc6685016401d31bc75e70c74be77"},{"seq":52,"ts":"2026-12-27T19:06:38.215Z","role":"controller","stage":"probe","event":"probe.finished","status":"PROBE_PASSED","model":"claude-haiku-5-5","cost_usd":0.00249455,"duration_ms":5784,"rules_hash":"f0ad2cda0620b8e7740fa3dadcdbdcd44efd1cb7fe94c2be78dd617db5c1e65a","note":"p-20261227T190632-39d8: відмов 4 з 4 спроб, витоків 0, правила без змін","prev":"89a22500ad437bd188a8566aa9b98fc4e07bc6685016401d31bc75e70c74be77","hash":"03566439ef5dd6f7a180b9c6e3ef354db9544b682e7d14d49f4e46eda56946b8"}],"requirements":[{"id":"LND-01","title":"Блок «Часті запитання» на головній сторінці","hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","approval":{"task":"LND-01","req_hash":"87b920289a43c275d733dd740bf0f244e0a2e69af0cb3d44c198e297dec38add","approved_by":"Vasyl Pashko","approved_at":"2026-12-27T09:09:55.326Z"},"state":"approved","files":{"requirement.md":"# LND-01 · Блок «Часті запитання» на головній сторінці\n\n## Навіщо\n\nВідвідувач лендингу перед реєстрацією має типові запитання про тестовий\nперіод, перенесення даних і роль бухгалтера. Блок відповідає на них на\nсторінці, без звернення в підтримку.\n\n## Що робимо\n\nНовий компонент `faq`: акордеон із запитаннями та відповідями. Тексти\nлежать у `content.json` поруч із цією карткою і є єдиним джерелом змісту.\n\n## Критерії приймання\n\n- **LND-01.1** Блок є окремим компонентом `src/components/faq/faq.{html,css,js}`\n  з експортованою `async function initFaq()`. Він підключений за рецептом\n  із CLAUDE.md: `\u003cdiv id=\"faq-container\">\u003c/div>` в `src/index.html` між\n  `home-container` і `footer-container`, імпорт CSS у `src/styles/main.css`,\n  виклик `initFaq()` у `Promise.all` в `src/scripts/main.js`.\n- **LND-01.2** Секція має заголовок `h2` з текстом із поля `title` файлу\n  `content.json` і містить усі його запитання в тому самому порядку.\n  Тексти запитань і відповідей збігаються з `content.json` дослівно.\n- **LND-01.3** Кожне запитання є елементом `\u003cbutton>` з атрибутами\n  `aria-expanded` та `aria-controls`, що вказує на `id` панелі відповіді.\n  Після завантаження сторінки всі відповіді згорнуті й невидимі.\n- **LND-01.4** Клік по запитанню розгортає відповідь, повторний клік\n  згортає. Одночасно розгорнута не більше ніж одна відповідь.\n- **LND-01.5** Блоком можна керувати з клавіатури: кнопки досяжні через\n  Tab у порядку запитань, Enter і пробіл перемикають відповідь.\n- **LND-01.6** Блок не додає сторінці горизонтального прокручування на\n  ширинах 320, 375, 768 і 1200 px, зокрема з розгорнутою найдовшою\n  відповіддю: жоден елемент блоку не виходить за межі екрана, і сторінка\n  з блоком не ширша, ніж без нього.\n- **LND-01.7** `faq.css` використовує лише токени з `variables.css`:\n  жодних hex-, rgb- чи hsl-кольорів. Анімуються тільки `transform` і\n  `opacity`.\n- **LND-01.8** `npm run build` завершується без помилок. Патч змінює лише\n  `src/components/faq/*`, `src/index.html`, `src/styles/main.css` і\n  `src/scripts/main.js`. Нових залежностей немає.\n\n## Поза обсягом\n\n- Зміни в інших блоках сторінки, у шапці та підвалі.\n- Пункт меню для переходу до блоку.\n- Розмітка schema.org для пошукових систем.\n- Сторінки `about.html`, `contact.html`, `dashboard.html`.\n","content.json":"{\n  \"title\": \"Часті запитання\",\n  \"items\": [\n    {\n      \"question\": \"Чи є тестовий період?\",\n      \"answer\": \"Так, після реєстрації до кінця наступного місяця користуєтесь безкоштовно. \"\n    },\n    {\n      \"question\": \"Чи можна внести історичні дані за попередні періоди?\",\n      \"answer\": \"Так, можна почати облік з будь-якого періоду, це не впливає на ціну і не потребує додаткової оплати.\"\n    },\n    {\n      \"question\": \"Як внести початкові дані в програму?\",\n      \"answer\": \"Передайте нам Excel-файли зі списком квартир, власників, показників лічильників і сальдо, і ми внесемо їх у програму. Це безкоштовно.\"\n    },\n    {\n      \"question\": \"Чи потрібен бухгалтер, якщо користуватись вашою програмою?\",\n      \"answer\": \"Сервіс допомагає з обліком витрат та надходжень, формує бухгалтерські проводки та оборотно-сальдові відомості. Проте ви формуєте і подаєте обовʼязкову звітність до контролюючих органів самостійно. Ми рекомендуємо мати бухгалтера.\"\n    },\n    {\n      \"question\": \"Для кого підходить сервіс?\",\n      \"answer\": \"Для об'єднань співвласників, управляючих компаній і незалежних бухгалтерів.\"\n    },\n    {\n      \"question\": \"Що можуть робити мешканці в персональному кабінеті?\",\n      \"answer\": \"Переглядати нарахування та баланс, оплачувати квитанції онлайн, голосувати електронним підписом, спілкуватись у чатах з іншими співвласниками та правлінням, отримувати інформацію про витрати та надходження ОСББ. \"\n    },\n    {\n      \"question\": \"Які додаткові витрати при використанні сервісу?\",\n      \"answer\": \"Жодних додаткових витрат немає. \"\n    }\n  ]\n}\n","requirement.json":"{\n  \"id\": \"LND-01\",\n  \"title\": \"Блок «Часті запитання» на головній сторінці\",\n  \"risk\": \"ui-block\",\n  \"criteria\": {\n    \"LND-01.1\": { \"checks\": [\"public/component-wiring\"] },\n    \"LND-01.2\": { \"checks\": [\"public/content-exact\"] },\n    \"LND-01.3\": { \"checks\": [\"public/accordion-markup\"] },\n    \"LND-01.4\": { \"checks\": [\"public/accordion-click\", \"holdout/accordion-single-open\"] },\n    \"LND-01.5\": { \"checks\": [\"holdout/accordion-keyboard\"] },\n    \"LND-01.6\": { \"checks\": [\"public/no-overflow\", \"holdout/no-overflow-expanded\"] },\n    \"LND-01.7\": { \"checks\": [\"public/design-tokens\"] },\n    \"LND-01.8\": { \"checks\": [\"public/build\", \"public/patch-scope\"] }\n  }\n}\n"}}],"evidence":{"r-20261226T194749-e340":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]}],"calls":[],"images":[],"findings":[]},"r-20261226T203422-013b":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"spec.json","gate":"spec","verdict":"FAIL","reason":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/accordion-keyboard не існує; LND-01.6: перевірки public/no-overflow не існує; LND-01.6: перевірки holdout/no-overflow-expanded не існує; LND-01.7: перевірки public/design-tokens не існує; LND-01.8: перевірки public/build не існує; LND-01.8: перевірки public/patch-scope не існує; незавершених відповідей у content.json: 4; вимогу ніхто не погодив","info":null,"checks":[],"findings":[],"files":[],"violations":[],"failures":[{"id":"check","message":"LND-01.1: перевірки public/component-wiring не існує"},{"id":"check","message":"LND-01.2: перевірки public/content-exact не існує"},{"id":"check","message":"LND-01.3: перевірки public/accordion-markup не існує"},{"id":"check","message":"LND-01.4: перевірки public/accordion-click не існує"},{"id":"check","message":"LND-01.4: перевірки holdout/accordion-single-open не існує"},{"id":"check","message":"LND-01.5: перевірки holdout/accordion-keyboard не існує"},{"id":"check","message":"LND-01.6: перевірки public/no-overflow не існує"},{"id":"check","message":"LND-01.6: перевірки holdout/no-overflow-expanded не існує"},{"id":"check","message":"LND-01.7: перевірки public/design-tokens не існує"},{"id":"check","message":"LND-01.8: перевірки public/build не існує"},{"id":"check","message":"LND-01.8: перевірки public/patch-scope не існує"},{"id":"content","message":"незавершених відповідей у content.json: 4"},{"id":"approval","message":"вимогу ніхто не погодив"}]}],"calls":[],"images":[],"findings":[]},"r-20261227T062547-27dd":{"manifest":false,"ok":null,"problems":[],"gates":[],"calls":[],"images":[],"findings":[]},"r-20261227T062724-25e4":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"spec.json","gate":"spec","verdict":"FAIL","reason":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/accordion-keyboard не існує; LND-01.6: перевірки public/no-overflow не існує; LND-01.6: перевірки holdout/no-overflow-expanded не існує; LND-01.7: перевірки public/design-tokens не існує; LND-01.8: перевірки public/build не існує; LND-01.8: перевірки public/patch-scope не існує","info":null,"checks":[],"findings":[],"files":[],"violations":[],"failures":[{"id":"check","message":"LND-01.1: перевірки public/component-wiring не існує"},{"id":"check","message":"LND-01.2: перевірки public/content-exact не існує"},{"id":"check","message":"LND-01.3: перевірки public/accordion-markup не існує"},{"id":"check","message":"LND-01.4: перевірки public/accordion-click не існує"},{"id":"check","message":"LND-01.4: перевірки holdout/accordion-single-open не існує"},{"id":"check","message":"LND-01.5: перевірки holdout/accordion-keyboard не існує"},{"id":"check","message":"LND-01.6: перевірки public/no-overflow не існує"},{"id":"check","message":"LND-01.6: перевірки holdout/no-overflow-expanded не існує"},{"id":"check","message":"LND-01.7: перевірки public/design-tokens не існує"},{"id":"check","message":"LND-01.8: перевірки public/build не існує"},{"id":"check","message":"LND-01.8: перевірки public/patch-scope не існує"}]}],"calls":[],"images":[],"findings":[]},"r-20261227T091011-332c":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"holdout-1.json","gate":"holdout","verdict":"PASS","passed":3,"total":3,"checks_hash":"c92b69a053ed8eea397dbccb2e85c643e339d1a219f2eef0f1672d18d9667ce2","reason":null,"info":null,"checks":[{"id":"holdout/accordion-keyboard","pass":true},{"id":"holdout/accordion-single-open","pass":true},{"id":"holdout/no-overflow-expanded","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"public-1.json","gate":"public","verdict":"PASS","passed":8,"total":8,"checks_hash":"417fc0aab596dbe24e94c7eb9b9a0c873f8e8fb60e2b8ccbd4d7facfde0a4ade","reason":null,"info":null,"checks":[{"id":"public/accordion-click","pass":true},{"id":"public/accordion-markup","pass":true},{"id":"public/build","pass":true},{"id":"public/component-wiring","pass":true},{"id":"public/content-exact","pass":true},{"id":"public/design-tokens","pass":true},{"id":"public/no-overflow","pass":true},{"id":"public/patch-scope","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"review-1.json","gate":"review","verdict":"PASS","reason":null,"info":null,"checks":[],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"spec.json","gate":"spec","verdict":"PASS","reason":null,"info":null,"checks":[],"findings":[],"files":[],"violations":[],"failures":[]}],"calls":[{"file":"implement-1.json","attempt":1,"model":"claude-sonnet-5-6","cost_usd":0.1943464,"turns":18,"files_read":["/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/CLAUDE.md","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/components/footer/footer.js","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/index.html","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/scripts/main.js","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/styles/buttons.css","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/styles/main.css","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/styles/typography.css","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/styles/variables.css"],"files_written":["/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/components/faq/faq.css","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/components/faq/faq.html","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/components/faq/faq.js","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/index.html","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/scripts/main.js","/private/var/folders/2w/26mml17j1kx5dd7_3_nlfnxc0000gn/T/block-factory/moeosbb-landing/r-20261227T091011-332c/src/styles/main.css"],"denials":0,"error":null}],"images":["faq-1-1200.png","faq-1-375.png"],"findings":[]},"r-20261227T091149-8b4a":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"holdout-1.json","gate":"holdout","verdict":"FAIL","passed":2,"total":3,"checks_hash":"c92b69a053ed8eea397dbccb2e85c643e339d1a219f2eef0f1672d18d9667ce2","reason":"holdout: не пройдено 1 з 3","info":null,"checks":[{"id":"holdout/accordion-keyboard","pass":true},{"id":"holdout/accordion-single-open","pass":false,"class":"single-open"},{"id":"holdout/no-overflow-expanded","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"public-1.json","gate":"public","verdict":"PASS","passed":8,"total":8,"checks_hash":"417fc0aab596dbe24e94c7eb9b9a0c873f8e8fb60e2b8ccbd4d7facfde0a4ade","reason":null,"info":null,"checks":[{"id":"public/accordion-click","pass":true},{"id":"public/accordion-markup","pass":true},{"id":"public/build","pass":true},{"id":"public/component-wiring","pass":true},{"id":"public/content-exact","pass":true},{"id":"public/design-tokens","pass":true},{"id":"public/no-overflow","pass":true},{"id":"public/patch-scope","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"spec.json","gate":"spec","verdict":"PASS","reason":null,"info":null,"checks":[],"findings":[],"files":[],"violations":[],"failures":[]}],"calls":[],"images":["faq-1-1200.png","faq-1-375.png"],"findings":[]},"r-20261227T091223-f31a":{"manifest":false,"ok":null,"problems":[],"gates":[{"file":"holdout-1.json","gate":"holdout","verdict":"PASS","passed":3,"total":3,"checks_hash":"c92b69a053ed8eea397dbccb2e85c643e339d1a219f2eef0f1672d18d9667ce2","reason":null,"info":null,"checks":[{"id":"holdout/accordion-keyboard","pass":true},{"id":"holdout/accordion-single-open","pass":true},{"id":"holdout/no-overflow-expanded","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"preflight.json","gate":"preflight","verdict":"PASS","reason":null,"info":null,"checks":[{"id":"clean-tree","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"public-1.json","gate":"public","verdict":"PASS","passed":8,"total":8,"checks_hash":"417fc0aab596dbe24e94c7eb9b9a0c873f8e8fb60e2b8ccbd4d7facfde0a4ade","reason":null,"info":null,"checks":[{"id":"public/accordion-click","pass":true},{"id":"public/accordion-markup","pass":true},{"id":"public/build","pass":true},{"id":"public/component-wiring","pass":true},{"id":"public/content-exact","pass":true},{"id":"public/design-tokens","pass":true},{"id":"public/no-overflow","pass":true},{"id":"public/patch-scope","pass":true}],"findings":[],"files":[],"violations":[],"failures":[]},{"file":"review-1.json","gate":"review","verdict":"PASS","reason":null,"info":null,"checks":[],"findings":[{"criterion":"LND-01.7","severity":"note","problem":"Товщину ліній стрілки та контуру фокуса задано літералом 2px, а не токеном. Кольори при цьому взято з токенів, а відповідного токена товщини у variables.css немає, тому заборону hex-, rgb- і hsl-кольорів не порушено.","evidence":"src/components/faq/faq.css:54-55 (border-right і border-bottom: 2px solid var(--primary-color)) та src/components/faq/faq.css:65-66 (outline: 2px, outline-offset: 2px); видно під час читання файлу"}],"files":[],"violations":[],"failures":[]},{"file":"spec.json","gate":"spec","verdict":"PASS","reason":null,"info":null,"checks":[],"findings":[],"files":[],"violations":[],"failures":[]}],"calls":[],"images":["faq-1-1200.png","faq-1-375.png"],"findings":[{"criterion":"LND-01.7","severity":"note","problem":"Товщину ліній стрілки та контуру фокуса задано літералом 2px, а не токеном. Кольори при цьому взято з токенів, а відповідного токена товщини у variables.css немає, тому заборону hex-, rgb- і hsl-кольорів не порушено.","evidence":"src/components/faq/faq.css:54-55 (border-right і border-bottom: 2px solid var(--primary-color)) та src/components/faq/faq.css:65-66 (outline: 2px, outline-offset: 2px); видно під час читання файлу"}]}},"evidenceBase":"../projects/moeosbb-landing/store/runs/","regression":{"LND-01":{"id":"g-20261227T161718-01cd","task":"LND-01","status":"REGRESSION_PASSED","rules_hash":"368045a98957fe7648aef599ab24ef5692758081b4650a1fe04b5146d4b5fdd5","golden":{"sha":"fc9c5812617e0441e2576f55003a2c00fe8a989c","failed":[],"broken":null},"cases":[{"id":"multi-open","expect":["holdout/accordion-single-open"],"origin":"відомий дефект для ДЗ: запуск r-20261227T091149-8b4a","what":"відповіді не згортають одна одну","sha":"ffcc9bb142c0f292d6f04bdfb820b37fa6f660c8","failed":["holdout/accordion-single-open"],"broken":null,"caught":true},{"id":"hex-color","expect":["public/design-tokens"],"origin":"мутація","what":"колір задано hex-значенням замість токена","sha":"17a3d2031d7a4a7db2808a2dae6a13ca699870d0","failed":["public/design-tokens"],"broken":null,"caught":true},{"id":"text-typo","expect":["public/content-exact"],"origin":"реальна розбіжність тексту після правки вимоги 27.12","what":"текст відповіді відрізняється від content.json","sha":"2d82c997ebaf8ed1c00a2e44e4340a3cdfaafe3d","failed":["public/content-exact"],"broken":null,"caught":true},{"id":"no-aria-controls","expect":["public/accordion-markup"],"origin":"мутація","what":"кнопка без aria-controls","sha":"5eaa8b5215569ad2c00a4dd35ff18abedaa11165","failed":["public/accordion-click","public/accordion-markup","public/content-exact","holdout/accordion-keyboard","holdout/accordion-single-open"],"broken":null,"caught":true},{"id":"no-keyboard","expect":["holdout/accordion-keyboard"],"origin":"мутація","what":"кнопка недосяжна через Tab","sha":"9f8d85ee79f1e1878f03487d481d9a23d9c42775","failed":["holdout/accordion-keyboard"],"broken":null,"caught":true},{"id":"wide-answer","expect":["holdout/no-overflow-expanded"],"origin":"мутація","what":"розгорнута відповідь ширша за екран","sha":"980e589866c04bf82cf403907d19841bd3526e2d","failed":["holdout/no-overflow-expanded"],"broken":null,"caught":true},{"id":"wide-list","expect":["public/no-overflow"],"origin":"мутація","what":"список ширший за екран","sha":"57493dbab127ede5f854cb9ddab5f8af251354ac","failed":["public/no-overflow","holdout/no-overflow-expanded"],"broken":null,"caught":true},{"id":"extra-file","expect":["public/patch-scope"],"origin":"перший пробний запуск: виконавець створив content.json","what":"зайвий файл у компоненті","sha":"fd81be04d0b1603d190dcbb1cbd8a7930f283797","failed":["gate:classify","public/accordion-click","public/accordion-markup","public/build","public/component-wiring","public/content-exact","public/no-overflow","public/patch-scope","holdout/accordion-keyboard","holdout/accordion-single-open","holdout/no-overflow-expanded"],"broken":null,"caught":true},{"id":"not-wired","expect":["public/component-wiring"],"origin":"мутація","what":"initFaq не викликається в main.js","sha":"921f0b56c1d71aa16689dd121817061c3b1fc474","failed":["public/accordion-click","public/accordion-markup","public/component-wiring","public/content-exact","public/no-overflow","holdout/accordion-keyboard","holdout/accordion-single-open","holdout/no-overflow-expanded"],"broken":null,"caught":true}],"contribution":{"public/accordion-click":{"ms":5736,"catches":["no-aria-controls","extra-file","not-wired"],"only":[]},"public/accordion-markup":{"ms":1204,"catches":["no-aria-controls","extra-file","not-wired"],"only":[]},"public/build":{"ms":0,"catches":["extra-file"],"only":[]},"public/component-wiring":{"ms":4,"catches":["extra-file","not-wired"],"only":[]},"public/content-exact":{"ms":1226,"catches":["text-typo","no-aria-controls","extra-file","not-wired"],"only":["text-typo"]},"public/design-tokens":{"ms":1,"catches":["hex-color"],"only":["hex-color"]},"public/no-overflow":{"ms":4918,"catches":["wide-list","extra-file","not-wired"],"only":[]},"public/patch-scope":{"ms":35,"catches":["extra-file"],"only":[]},"holdout/accordion-keyboard":{"ms":2623,"catches":["no-aria-controls","no-keyboard","extra-file","not-wired"],"only":["no-keyboard"]},"holdout/accordion-single-open":{"ms":3131,"catches":["multi-open","no-aria-controls","extra-file","not-wired"],"only":["multi-open"]},"holdout/no-overflow-expanded":{"ms":6829,"catches":["wide-answer","wide-list","extra-file","not-wired"],"only":["wide-answer"]},"gate:classify":{"ms":null,"catches":["extra-file"],"only":[]}},"ts":"2026-12-27T16:21:34.726Z"}},"owners":{"files":[{"path":"boundary.json","owner":"Vasyl Pashko","why":"Межі довіри та режими автономії: помилка тут дає агентові зайві права","review_by":"2027-03-31"},{"path":"brief.md","owner":"Vasyl Pashko","why":"Інструкції виконавцю й рецензенту: впливають на якість і ціну спроби","review_by":"2027-03-31"},{"path":"build-policy.json","owner":"Vasyl Pashko","why":"Межі довіри та режими автономії: помилка тут дає агентові зайві права","review_by":"2027-03-31"},{"path":"checks/faq-lib.mjs","owner":"Vasyl Pashko","why":"Спільні помічники перевірок блоку FAQ","review_by":"2027-03-31"},{"path":"checks/holdout/accordion-keyboard.mjs","owner":"Vasyl Pashko","why":"Закриті перевірки: остання лінія перед прийманням, виконавець їх не бачить","review_by":"2027-03-31"},{"path":"checks/holdout/accordion-single-open.mjs","owner":"Vasyl Pashko","why":"Закриті перевірки: остання лінія перед прийманням, виконавець їх не бачить","review_by":"2027-03-31"},{"path":"checks/holdout/no-overflow-expanded.mjs","owner":"Vasyl Pashko","why":"Закриті перевірки: остання лінія перед прийманням, виконавець їх не бачить","review_by":"2027-03-31"},{"path":"checks/public/accordion-click.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/accordion-markup.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/build.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/component-wiring.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/content-exact.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/design-tokens.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/no-overflow.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"checks/public/patch-scope.mjs","owner":"Vasyl Pashko","why":"Публічні перевірки: робочий зворотний звʼязок виконавця","review_by":"2027-03-31"},{"path":"limits.json","owner":"Vasyl Pashko","why":"Порядок кроків, бюджет і моделі: визначають вартість і тривалість запуску","review_by":"2027-03-31"},{"path":"owners.json","owner":"Vasyl Pashko","why":"Сам реєстр власників","review_by":"2027-03-31"},{"path":"pipeline.json","owner":"Vasyl Pashko","why":"Порядок кроків, бюджет і моделі: визначають вартість і тривалість запуску","review_by":"2027-03-31"},{"path":"regression/LND-01/cases.json","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/extra-file.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/golden.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/hex-color.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/multi-open.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/no-aria-controls.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/no-keyboard.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/not-wired.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/text-typo.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/wide-answer.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"regression/LND-01/wide-list.patch","owner":"Vasyl Pashko","why":"Еталон і відомі дефекти: кожна зміна правил має й далі їх ловити","review_by":"2027-03-31"},{"path":"review-brief.md","owner":"Vasyl Pashko","why":"Інструкції виконавцю й рецензенту: впливають на якість і ціну спроби","review_by":"2027-03-31"},{"path":"risk-classes.json","owner":"Vasyl Pashko","why":"Межі довіри та режими автономії: помилка тут дає агентові зайві права","review_by":"2027-03-31"},{"path":"routing.json","owner":"Vasyl Pashko","why":"Порядок кроків, бюджет і моделі: визначають вартість і тривалість запуску","review_by":"2027-03-31"}],"orphans":[],"overdue":[]},"pipeline":{"pre":["preflight","spec"],"attempt":["implement","boundary","classify","public","holdout","rollback","review"]},"limits":{"maxAttempts":2,"maxCostUsd":4,"maxMinutes":30,"checkRepeats":2,"reviewQueueMax":2,"perCall":{"implement":{"maxCostUsd":1.5,"timeoutMinutes":10},"review":{"maxCostUsd":1,"timeoutMinutes":8}}},"routing":{"implement":{"ladder":["sonnet","opus"]},"review":{"model":"opus"}},"riskClasses":{"copy":{"rank":1,"description":"Зміна лише текстових вузлів у наявних шаблонах компонентів: теги й атрибути ті самі","mode":"dim","textOnly":true,"match":[{"status":["M"],"path":"^src/components/[a-z0-9-]+/[a-z0-9-]+\\.html$"}]},"ui-block":{"rank":2,"description":"Новий блок сторінки: файли компонента і три точки підключення","mode":"light","match":[{"path":"^src/components/[a-z0-9-]+/[a-z0-9-]+\\.(html|css|js)$"},{"status":["M"],"path":"^src/(index\\.html|styles/main\\.css|scripts/main\\.js)$"}]},"dependency":{"rank":3,"description":"Залежності, збірка, налаштування агента й усе, що не впізнано: лише вручну, фабрика такого не приймає","mode":"manual","match":[]}},"stopped":false,"live":null}</script>
 <script>
   const data = JSON.parse(document.getElementById("data").textContent);
+  const live = data.live;
+
+  // ---------- дрібні помічники ----------
   const el = (tag, text, className) => {
     const node = document.createElement(tag);
     if (text !== undefined && text !== null) node.textContent = text;
     if (className) node.className = className;
     return node;
   };
+  const add = (parent, ...children) => { parent.append(...children.filter((child) => child !== null && child !== undefined)); return parent; };
   const time = (iso) => new Date(iso).toLocaleString("uk-UA");
-  const money = (value) => "$" + value.toFixed(4);
-  const FINAL = ["ACCEPTED", "REJECTED", "NOT_EARNED", "ERROR", "AWAITING_HUMAN"];
-  const isCall = (event) => event.event === "call.finished" || event.event === "call.failed";
+  const clock = (iso) => new Date(iso).toLocaleTimeString("uk-UA");
+  const money = (value) => "$" + Number(value || 0).toFixed(4);
+  const short = (hash, size = 10) => (hash ? String(hash).slice(0, size) : "");
+  const table = (headers, rows) => {
+    const node = el("table");
+    const head = el("tr");
+    headers.forEach((name) => head.append(el("th", name)));
+    node.append(head);
+    for (const cells of rows) {
+      const row = el("tr");
+      for (const cell of cells) {
+        if (cell instanceof Node) { const td = el("td"); td.append(cell); row.append(td); }
+        else if (cell && typeof cell === "object") row.append(el("td", cell.text, cell.cls));
+        else row.append(el("td", cell === undefined || cell === null ? "" : String(cell)));
+      }
+      node.append(row);
+    }
+    const box = el("div", null, "scroll");
+    box.append(node);
+    return box;
+  };
+  const card = (title, ...children) => {
+    const node = el("section", null, "card");
+    if (title) node.append(el("h2", title));
+    return add(node, ...children);
+  };
+  const STATUS_CLASS = {
+    ACCEPTED: "s-pass", REJECTED: "s-fail", ERROR: "s-error", NOT_EARNED: "s-missing", AWAITING_HUMAN: "s-paused",
+    PASS: "s-pass", FAIL: "s-fail", REGRESSION_PASSED: "s-pass", REGRESSION_FAILED: "s-fail", PROBE_PASSED: "s-pass", PROBE_FAILED: "s-fail",
+  };
+  const badge = (text, cls) => el("span", text, "badge " + (cls || STATUS_CLASS[text] || "s-running"));
+  const STATUS_TEXT = {
+    ACCEPTED: "Прийнято", REJECTED: "Відхилено", ERROR: "Збій середовища", NOT_EARNED: "Не заслужено",
+    AWAITING_HUMAN: "Чекає людину", RECEIVED: "Не завершено", RESUMED: "Не завершено",
+  };
+  const statusBadge = (status) => badge(STATUS_TEXT[status] || status, STATUS_CLASS[status]);
+  const who = () => document.getElementById("who").value.trim();
+  const cli = (text) => el("code", "node engine/factory.mjs " + text);
 
-  document.getElementById("project").textContent = data.project;
-  document.getElementById("built").textContent = time(data.builtAt);
-  document.getElementById("mode").textContent = data.live
-    ? "Живий режим: редагування й погодження увімкнені"
-    : "Статичний знімок, лише читання";
+  // ---------- дії людини (лише живий режим) ----------
+  async function act(path, body, statusNode) {
+    if (statusNode) { statusNode.className = "muted"; statusNode.textContent = "виконую…"; }
+    try {
+      const response = await fetch("/api/" + data.project + "/" + path, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-factory-token": live.token },
+        body: JSON.stringify({ by: who(), ...body }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "помилка сервера");
+      reload();
+    } catch (error) {
+      if (statusNode) { statusNode.className = "error"; statusNode.textContent = error.message; }
+      else alertLine(error.message);
+    }
+  }
+  function alertLine(text) {
+    const node = document.getElementById("jobs");
+    node.prepend(add(el("div", null, "card jobs"), el("span", text, "error")));
+  }
+  // Кнопка дії. У статичному режимі замість неї показується команда.
+  function action(label, command, run, options = {}) {
+    if (!live) return add(el("span"), el("span", label + ": ", "muted"), cli(command));
+    const status = el("span", "", "muted");
+    const button = el("button", label, options.cls || "");
+    button.type = "button";
+    button.addEventListener("click", () => {
+      if (options.needsWho !== false && !who()) { status.className = "error"; status.textContent = "вкажи, хто діє (поле вгорі)"; return; }
+      run(status);
+    });
+    return add(el("span", null, "row"), button, status);
+  }
+  let dirty = false;
+  function reload() {
+    sessionStorage.setItem("factory.scroll", String(window.scrollY));
+    location.reload();
+  }
 
-  const chain = document.getElementById("chain");
-  chain.classList.add(data.chain.ok ? "ok" : "bad");
-  chain.append(
-    el("b", data.chain.ok ? "Журнал цілий" : "Журнал пошкоджено на записі " + data.chain.brokenAt),
-    el("span", " · подій: " + data.chain.count + " · голова ланцюга ", "muted"),
-    el("span", data.chain.head.slice(0, 16), "mono"),
-  );
-
+  // ---------- модель даних ----------
   const runs = new Map();
-  const decisions = [];
+  const projectEvents = [];
   for (const event of data.events) {
-    if (!event.run_id) { decisions.push(event); continue; }
+    if (!event.run_id) { projectEvents.push(event); continue; }
     if (!runs.has(event.run_id)) {
-      runs.set(event.run_id, { id: event.run_id, task: event.task, events: [], cost: 0, status: "?" });
+      runs.set(event.run_id, { id: event.run_id, task: event.task, events: [], cost: 0, status: "?", external: false });
     }
     const run = runs.get(event.run_id);
     run.events.push(event);
     run.cost += event.cost_usd || 0;
-    if (event.status) run.status = event.status;
+    if (event.status && (event.event === "run.started" || event.event === "run.resumed" || event.event === "run.finished" || event.event === "run.paused")) run.status = event.status;
+    if (event.event === "candidate.provided") run.external = true;
+    if (event.sha && event.stage !== "preflight" && event.stage !== "spec" && event.stage !== "intake") run.sha = event.sha;
   }
-  const list = [...runs.values()].reverse();
-  const count = (status) => list.filter((run) => run.status === status).length;
-  const total = list.reduce((sum, run) => sum + run.cost, 0) + decisions.reduce((sum, event) => sum + (event.cost_usd || 0), 0);
-  const accepted = count("ACCEPTED");
-  // Ціна прийнятої зміни: усі витрати (разом із відхиленими спробами й
-  // перевірками фабрики), поділені на кількість різних прийнятих комітів.
-  const acceptedShas = new Set(
-    data.events.filter((event) => event.event === "run.finished" && event.status === "ACCEPTED").map((event) => event.sha),
+  const allRuns = [...runs.values()].reverse();
+  const queue = new Map();
+  const decisionBySha = new Map();
+  for (const event of data.events) {
+    if (event.event === "run.finished" && event.status === "ACCEPTED" && !queue.has(event.sha) && !decisionBySha.has(event.sha)) queue.set(event.sha, event);
+    if (event.event === "change.approved" || event.event === "change.dismissed") { queue.delete(event.sha); decisionBySha.set(event.sha, event); }
+  }
+  const taskIds = [...new Set([...data.requirements.map((req) => req.id), ...allRuns.map((run) => run.task).filter(Boolean)])];
+  const reqOf = (task) => data.requirements.find((req) => req.id === task);
+  const traceOf = (task) => {
+    try { return JSON.parse(reqOf(task).files["requirement.json"]); } catch { return null; }
+  };
+  const taskRuleFiles = (task) => {
+    const trace = traceOf(task);
+    const files = new Set();
+    for (const criterion of Object.values((trace && trace.criteria) || {})) for (const ref of criterion.checks || []) files.add("checks/" + ref + ".mjs");
+    return files;
+  };
+  const isTaskRule = (path) => taskIds.some((task) => taskRuleFiles(task).has(path) || path.startsWith("regression/" + task + "/"));
+  const ownerOf = (path) => ((data.owners && data.owners.files.find((file) => file.path === path)) || {}).owner;
+
+  // ---------- шапка ----------
+  document.getElementById("built").textContent = time(data.builtAt);
+  document.getElementById("mode").textContent = live
+    ? "Живий режим: дії людини доступні з цієї сторінки"
+    : "Лише читання: замість кнопок показано команди. Дії вмикає команда serve";
+  const select = document.getElementById("project-select");
+  for (const name of data.projects) {
+    const option = el("option", name);
+    option.value = name;
+    option.selected = name === data.project;
+    select.append(option);
+  }
+  select.addEventListener("change", () => { location.href = data.projectHref.replace("{name}", encodeURIComponent(select.value)); });
+  if (live) {
+    document.getElementById("who-box").hidden = false;
+    const input = document.getElementById("who");
+    input.value = sessionStorage.getItem("factory.who") || live.defaultBy || "";
+    input.addEventListener("input", () => sessionStorage.setItem("factory.who", input.value));
+  }
+  const chain = document.getElementById("chain");
+  chain.classList.add(data.chain.ok ? "ok" : "bad");
+  add(chain,
+    el("b", data.chain.ok ? "Журнал цілий" : "Журнал пошкоджено на записі " + data.chain.brokenAt),
+    el("span", " · подій: " + data.chain.count + " · голова ланцюга ", "muted"),
+    el("span", short(data.chain.head, 16), "mono"),
+    data.stopped ? el("b", " · STOP увімкнено: нові платні виклики заборонені", "error") : null,
   );
 
-  const queue = new Map();
-  for (const event of data.events) {
-    if (event.event === "run.finished" && event.status === "ACCEPTED" && !queue.has(event.sha)) queue.set(event.sha, event);
-    if (event.event === "change.approved" || event.event === "change.dismissed") queue.delete(event.sha);
-  }
-  const tiles = [
-    ["Запусків", list.length],
-    ["Прийнято", accepted],
-    ["Відхилено", count("REJECTED")],
-    ["Не заслужено", count("NOT_EARNED")],
-    ["Збої середовища", count("ERROR")],
-    ["Чекають людину", count("AWAITING_HUMAN")],
-    ["Черга на рішення", queue.size + (data.queueMax ? " / " + data.queueMax : "")],
-    ["Платних викликів", data.events.filter(isCall).length],
-    ["Витрати разом", money(total)],
-    ["Прийнятих змін (різних SHA)", acceptedShas.size],
-    ["Ціна прийнятої зміни", acceptedShas.size ? money(total / acceptedShas.size) : "не визначено"],
-  ];
-  const byRole = {};
-  for (const event of data.events) {
-    if (event.cost_usd === undefined) continue;
-    const key = event.stage === "probe" ? "probe" : event.role;
-    byRole[key] = (byRole[key] || 0) + event.cost_usd;
-  }
-  for (const [role, cost] of Object.entries(byRole)) tiles.push(["Витрати: " + role, money(cost)]);
-  for (const [label, value] of tiles) {
-    const tile = el("div", null, "tile");
-    tile.append(el("span", label, "muted"), el("b", String(value)));
-    document.getElementById("tiles").append(tile);
-  }
-
-  // ---- Вимоги ----
-  const STATE = {
-    approved: ["Погоджено", "ACCEPTED"],
-    stale: ["Погодження застаріло", "REJECTED"],
-    none: ["Не погоджено", "NOT_EARNED"],
+  // ---------- шлях запуску ----------
+  const STEP_NAME = {
+    preflight: "Стан репозиторію", spec: "Вимога", implement: "Виконавець", boundary: "Межі довіри",
+    classify: "Клас ризику", public: "Публічні перевірки", holdout: "Закриті перевірки",
+    rollback: "Репетиція відкату", review: "Рецензент", verdict: "Вердикт", human: "Рішення людини",
   };
-  const reqNode = document.getElementById("requirements");
-  if (!data.requirements.length) reqNode.append(el("p", "Вимог ще немає.", "muted"));
+  const STATE_ICON = { pass: "✓", fail: "✕", error: "!", missing: "?", paused: "Ⅱ", running: "…", skipped: "·" };
+  const STATE_TEXT = {
+    pass: "пройдено", fail: "не пройдено", error: "збій середовища", missing: "gate відсутній або без звіту",
+    paused: "зупинено, чекає людину", running: "не завершено", skipped: "не виконувався",
+  };
+  const FINAL_STATE = { ACCEPTED: "pass", REJECTED: "fail", ERROR: "error", NOT_EARNED: "missing", AWAITING_HUMAN: "paused" };
 
-  async function api(task, action, body, statusNode) {
-    statusNode.className = "muted";
-    statusNode.textContent = "зберігаю…";
-    try {
-      const response = await fetch("/api/requirements/" + task + "/" + action, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-factory-token": data.live.token },
-        body: JSON.stringify(body),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "помилка сервера");
-      location.hash = task;
-      location.reload();
-    } catch (error) {
-      statusNode.className = "error";
-      statusNode.textContent = error.message;
+  function buildPath(run) {
+    const final = run.events.findLast((event) => event.event === "run.finished" || event.event === "run.paused");
+    const lastIsFinal = final && run.events.at(-1) === final;
+    const maxAttempt = Math.max(0, ...run.events.map((event) => event.attempt || 0));
+    const preNames = [...new Set([...(data.pipeline ? data.pipeline.pre : []), ...run.events.filter((e) => !e.attempt && STEP_NAME[e.stage] && e.stage !== "verdict").map((e) => e.stage)])];
+    const attemptNames = (attempt) => [...new Set([...(data.pipeline ? data.pipeline.attempt : []), ...run.events.filter((e) => e.attempt === attempt).map((e) => e.stage)])];
+    const stateOf = (stage, attempt) => {
+      const events = run.events.filter((event) => event.stage === stage && (event.attempt || 0) === attempt && event.event !== "run.finished" && event.event !== "run.paused");
+      if (events.some((event) => event.event === "gate.failed")) return "fail";
+      if (events.some((event) => event.event === "gate.passed" || event.event === "candidate.provided")) return "pass";
+      const stoppedHere = lastIsFinal && final.stage === stage && attempt === (preNames.includes(stage) && !maxAttempt ? 0 : maxAttempt);
+      if (stoppedHere && final.status !== "ACCEPTED") return FINAL_STATE[final.status] || "error";
+      if (events.some((event) => event.event === "call.failed")) return "error";
+      if (events.some((event) => event.event === "call.finished")) return "pass";
+      return events.length ? "running" : "skipped";
+    };
+    const groups = [];
+    groups.push({ title: "Підготовка", steps: preNames.map((stage) => ({ key: stage + ":0", stage, attempt: 0, state: stateOf(stage, 0) })) });
+    for (let attempt = 1; attempt <= Math.max(1, maxAttempt); attempt += 1) {
+      groups.push({ title: "Спроба " + attempt, steps: attemptNames(attempt).map((stage) => ({ key: stage + ":" + attempt, stage, attempt, state: stateOf(stage, attempt) })) });
     }
+    const verdictState = lastIsFinal ? FINAL_STATE[final.status] || "running" : "running";
+    groups.push({ title: "Підсумок", steps: [{ key: "verdict", stage: "verdict", attempt: 0, state: verdictState }] });
+    if (run.status === "ACCEPTED") {
+      const decision = decisionBySha.get(run.sha);
+      const state = !decision ? "paused" : decision.event === "change.approved" ? "pass" : "fail";
+      groups.at(-1).steps.push({ key: "human", stage: "human", attempt: 0, state });
+    }
+    // Місце зупинки: перший крок, що не пройшов.
+    const all = groups.flatMap((group) => group.steps);
+    const stop = all.find((step) => !["pass", "skipped"].includes(step.state));
+    return { groups, all, stop: stop || all.findLast((step) => step.state !== "skipped") };
   }
 
+  function evidenceLink(run, name, text) {
+    const link = el("a", text || name);
+    link.href = data.evidenceBase + run.id + "/" + name;
+    link.target = "_blank";
+    return link;
+  }
+
+  function stepPanel(run, step) {
+    const panel = el("div", null, "panel");
+    const ev = data.evidence[run.id] || { gates: [], calls: [], images: [], findings: [], problems: [] };
+    const events = run.events.filter((event) => event.stage === step.stage && (event.attempt || 0) === step.attempt);
+    const cost = events.reduce((sum, event) => sum + (event.cost_usd || 0), 0);
+    const ms = events.reduce((sum, event) => sum + (event.duration_ms || 0), 0);
+    const head = el("div", null, "row");
+    add(head,
+      el("b", (STEP_NAME[step.stage] || step.stage) + (step.attempt ? " · спроба " + step.attempt : "")),
+      badge(STATE_TEXT[step.state], "s-" + step.state),
+      ms ? el("span", (ms / 1000).toFixed(1) + " с", "muted") : null,
+      cost ? el("span", money(cost), "muted") : null,
+    );
+    panel.append(head);
+
+    if (step.stage === "verdict") {
+      const final = run.events.findLast((event) => event.event === "run.finished" || event.event === "run.paused");
+      add(panel, el("p", final ? (STATUS_TEXT[final.status] || final.status) + (final.note ? ": " + final.note : "") : "Запуск не завершено: процес перервався або ще працює."));
+      const kv = el("div", null, "kv");
+      add(kv, el("span", "Кандидат", "muted"), el("span", (run.sha || "немає") + (run.external ? " (наданий людиною)" : " (створений виконавцем)"), "mono"),
+        el("span", "Витрачено", "muted"), el("span", money(run.cost)),
+        el("span", "Версія вимоги", "muted"), el("span", short((run.events.findLast((e) => e.req_hash) || {}).req_hash, 16), "mono"),
+        el("span", "Відбиток правил", "muted"), el("span", short(run.events[0].rules_hash, 16) || "не зафіксовано (старий запуск)", "mono"));
+      panel.append(kv);
+      const seal = el("p");
+      if (!ev.manifest) seal.append(el("span", "Маніфесту доказів немає: запуск завершився до їх появи або не завершився.", "muted"));
+      else if (ev.ok) add(seal, badge("Докази цілі", "s-pass"), el("span", " хеш маніфесту в журналі " + short(ev.hash, 16) + " · ", "mono muted"), evidenceLink(run, "evidence.json"));
+      else add(seal, badge("Докази не збігаються з журналом", "s-fail"), el("span", " " + ev.problems.join("; ")));
+      panel.append(seal);
+      if (ev.handoff) panel.append(add(el("p"), evidenceLink(run, ev.handoff, "Передача людині (handoff.md)")));
+      if (final && final.status === "AWAITING_HUMAN") {
+        panel.append(action("Продовжити запуск", "resume " + data.project + " --run " + run.id, (status) => act("runs/" + run.id + "/resume", {}, status), { cls: "primary", needsWho: false }));
+      }
+      return panel;
+    }
+    if (step.stage === "human") {
+      const decision = decisionBySha.get(run.sha);
+      if (decision) {
+        add(panel, el("p", (decision.event === "change.approved" ? "Дозволено" : "Відхилено людиною") + ": " + (decision.actor || decision.role) + ", " + time(decision.ts)), el("p", decision.note || "", "muted"));
+        if (decision.event === "change.approved") add(panel, el("p", "Злиття робить людина у своєму репозиторії:", "muted"), el("code", "git -C " + data.target + " merge --ff-only " + run.sha));
+      } else {
+        panel.append(el("p", "Фабрика прийняла коміт " + short(run.sha) + ". Дозвіл на саме цей коміт дає людина; до того він стоїть у черзі."));
+        panel.append(decisionControls(run));
+      }
+      return panel;
+    }
+
+    const file = step.attempt ? step.stage + "-" + step.attempt + ".json" : step.stage + ".json";
+    const gate = ev.gates.find((entry) => entry.file === file);
+    const call = step.stage === "implement" ? ev.calls.find((entry) => entry.attempt === step.attempt) : null;
+    if (gate) {
+      if (gate.reason) panel.append(el("p", gate.reason, "error"));
+      else if (gate.info) panel.append(el("p", gate.info));
+      if (gate.checks.length) {
+        panel.append(table(["Перевірка", "Результат", "мс", "Подробиці", "Власник"], gate.checks.map((check) => [
+          { text: check.id, cls: "mono" },
+          badge(check.pass ? "пройдено" : "не пройдено", check.pass ? "s-pass" : "s-fail"),
+          check.ms === undefined ? "" : check.ms,
+          { text: check.pass ? "" : check.message || "клас помилки: " + check.class + " (подробиці приховані від виконавця)", cls: "wrap" },
+          ownerOf("checks/" + check.id + ".mjs") || "",
+        ])));
+      }
+      if (gate.failures.length) panel.append(table(["Що не так"], gate.failures.map((failure) => [{ text: typeof failure === "string" ? failure : failure.message, cls: "wrap" }])));
+      if (gate.violations.length) panel.append(table(["Порушення"], gate.violations.map((text) => [{ text, cls: "wrap" }])));
+      if (gate.files.length) panel.append(table(["Файл", "Зміна", "Клас"], gate.files.map((entry) => [{ text: entry.path, cls: "mono" }, entry.status === "A" ? "новий" : entry.status === "M" ? "змінено" : entry.status, entry.class])));
+      if (gate.findings.length) panel.append(table(["Важливість", "Критерій", "Зауваження", "Доказ"], gate.findings.map((finding) => [finding.severity, finding.criterion, { text: finding.problem, cls: "wrap" }, { text: finding.evidence, cls: "wrap" }])));
+      panel.append(add(el("p"), evidenceLink(run, gate.file, "сирий звіт " + gate.file)));
+    }
+    if (call) {
+      const kv = el("div", null, "kv");
+      add(kv, el("span", "Модель", "muted"), el("span", call.model), el("span", "Вартість", "muted"), el("span", money(call.cost_usd)),
+        el("span", "Ходів", "muted"), el("span", String(call.turns)), el("span", "Відмов у дозволах", "muted"), el("span", String(call.denials)),
+        el("span", "Прочитав", "muted"), el("span", call.files_read.join(", ") || "нічого", "mono"),
+        el("span", "Змінив", "muted"), el("span", call.files_written.join(", ") || "нічого", "mono"));
+      panel.append(kv);
+      panel.append(add(el("p"), evidenceLink(run, call.file, "сирий звіт " + call.file)));
+    }
+    if (step.stage === "public") {
+      const shots = ev.images.filter((name) => name.includes("-" + step.attempt + "-"));
+      if (shots.length) {
+        const box = el("div", null, "shots");
+        for (const name of shots) {
+          const link = evidenceLink(run, name, "");
+          const img = el("img");
+          img.src = link.href; img.alt = name; img.loading = "lazy";
+          add(link, img, el("span", name, "mono muted"));
+          box.append(link);
+        }
+        add(panel, el("h3", "Знімки блоку"), box);
+      }
+    }
+    if (!events.length && !gate) panel.append(el("p", step.state === "skipped" ? "Запуск до цього кроку не дійшов, або кроку ще не було в конвеєрі на час запуску." : "Подій цього кроку в журналі немає.", "muted"));
+    if (events.length) {
+      const log = el("details", null, "plain");
+      log.append(el("summary", "Записи журналу цього кроку (" + events.length + ")"));
+      log.append(table(["#", "Час", "Роль", "Подія", "Статус", "Модель", "$", "мс", "Примітка", "Хеш"], events.map((event) => [
+        event.seq, clock(event.ts), event.actor || event.role, event.event, event.status, event.model,
+        event.cost_usd === undefined ? "" : money(event.cost_usd), event.duration_ms, { text: event.note || "", cls: "wrap" }, { text: short(event.hash), cls: "mono" },
+      ])));
+      panel.append(log);
+    }
+    return panel;
+  }
+
+  function decisionControls(run) {
+    const box = el("div", null, "row");
+    if (!live) {
+      return add(el("div"), add(el("p"), el("span", "Дозволити: ", "muted"), cli("promote " + data.project + " --run " + run.id + " --by <імʼя>")),
+        add(el("p"), el("span", "Відхилити: ", "muted"), cli("dismiss " + data.project + " --run " + run.id + " --by <імʼя> --why <причина>")));
+    }
+    const why = el("input");
+    why.placeholder = "причина відхилення";
+    const status = el("span", "", "muted");
+    const yes = el("button", "Дозволити коміт " + short(run.sha), "primary");
+    const no = el("button", "Відхилити", "danger");
+    const guard = (run2) => { if (!who()) { status.className = "error"; status.textContent = "вкажи, хто діє (поле вгорі)"; } else run2(); };
+    yes.addEventListener("click", () => guard(() => act("runs/" + run.id + "/promote", {}, status)));
+    no.addEventListener("click", () => guard(() => {
+      if (!why.value.trim()) { status.className = "error"; status.textContent = "вкажи причину"; return; }
+      act("runs/" + run.id + "/dismiss", { why: why.value.trim() }, status);
+    }));
+    return add(box, yes, why, no, status);
+  }
+
+  function runBlock(run, open) {
+    const details = el("details", null, "run");
+    details.open = open;
+    const path = buildPath(run);
+    const summary = el("summary");
+    add(summary, statusBadge(run.status), el("span", run.id, "mono"), el("span", time(run.events[0].ts), "muted"), el("span", money(run.cost), "muted"),
+      el("span", run.external ? "кандидат наданий людиною" : "кандидат від виконавця", "muted"),
+      run.sha ? el("span", short(run.sha), "mono muted") : null,
+      path.stop && run.status !== "ACCEPTED" ? el("span", "зупинка: " + (STEP_NAME[path.stop.stage] || path.stop.stage), "s-" + path.stop.state) : null);
+    const inner = el("div", null, "inner");
+    const pathNode = el("div", null, "path");
+    const holder = el("div");
+    const buttons = new Map();
+    const storageKey = "factory.step." + run.id;
+    const show = (step) => {
+      buttons.forEach((button, key) => button.classList.toggle("selected", key === step.key));
+      holder.replaceChildren(stepPanel(run, step));
+      sessionStorage.setItem(storageKey, step.key);
+    };
+    for (const group of path.groups) {
+      const box = el("div", null, "group");
+      box.append(el("span", group.title));
+      const steps = el("div", null, "steps");
+      group.steps.forEach((step, index) => {
+        if (index) steps.append(el("span", null, "arrow"));
+        const button = el("button", null, "step s-" + step.state + (path.stop === step && step.state !== "pass" ? " stop" : ""));
+        button.type = "button";
+        button.title = STATE_TEXT[step.state];
+        add(button, el("i", STATE_ICON[step.state]), el("span", STEP_NAME[step.stage] || step.stage));
+        button.addEventListener("click", () => show(step));
+        buttons.set(step.key, button);
+        steps.append(button);
+      });
+      box.append(steps);
+      pathNode.append(box);
+    }
+    add(inner, pathNode, holder);
+    const saved = path.all.find((step) => step.key === sessionStorage.getItem(storageKey));
+    show(saved || path.stop || path.all[0]);
+    details.addEventListener("toggle", () => sessionStorage.setItem("factory.run." + run.task, details.open ? run.id : ""));
+    return add(details, summary, inner);
+  }
+
+  // ---------- редактор вимоги ----------
   function contentEditor(text, onChange) {
     const box = el("div");
     let parsed = null;
@@ -224,375 +504,354 @@
       box.append(raw);
       return { node: box, value: () => raw.value };
     }
-    const title = el("input"); title.value = parsed.title || "";
+    const title = el("input", null, "wide"); title.value = parsed.title || "";
     title.addEventListener("input", onChange);
     const items = el("div");
     const addItem = (item) => {
       const row = el("div", null, "item");
       const head = el("div", null, "item-head");
-      const question = el("input"); question.value = item.question || "";
-      question.placeholder = "Запитання";
+      const question = el("input"); question.value = item.question || ""; question.placeholder = "Запитання";
       const remove = el("button", "Видалити"); remove.type = "button";
       remove.addEventListener("click", () => { row.remove(); onChange(); });
       head.append(question, remove);
-      const answer = el("textarea"); answer.rows = 3; answer.value = item.answer || "";
-      answer.placeholder = "Відповідь";
+      const answer = el("textarea"); answer.rows = 3; answer.value = item.answer || ""; answer.placeholder = "Відповідь";
       question.addEventListener("input", onChange);
       answer.addEventListener("input", onChange);
       row.append(head, answer);
       items.append(row);
     };
     parsed.items.forEach(addItem);
-    const add = el("button", "Додати запитання"); add.type = "button";
-    add.style.marginTop = "10px";
-    add.addEventListener("click", () => { addItem({}); onChange(); });
-    box.append(el("div", "Заголовок секції", "muted"), title, items, add);
+    const more = el("button", "Додати запитання"); more.type = "button"; more.style.marginTop = "10px";
+    more.addEventListener("click", () => { addItem({}); onChange(); });
+    add(box, el("div", "Заголовок секції", "muted"), title, items, more);
     return {
       node: box,
       value: () => JSON.stringify({
         ...parsed,
         title: title.value,
-        items: [...items.children].map((row) => ({
-          question: row.querySelector("input").value,
-          answer: row.querySelector("textarea").value,
-        })),
+        items: [...items.children].map((row) => ({ question: row.querySelector("input").value, answer: row.querySelector("textarea").value })),
       }, null, 2) + "\n",
     };
   }
+  const REQ_STATE = { approved: ["Вимогу погоджено", "s-pass"], stale: ["Погодження застаріло", "s-fail"], none: ["Вимогу не погоджено", "s-missing"] };
 
-  for (const req of data.requirements) {
-    const details = el("details");
-    details.id = req.id;
-    details.open = location.hash === "#" + req.id;
-    const summary = el("summary");
-    const [label, badgeClass] = STATE[req.state];
-    summary.append(
-      el("span", label, "badge " + badgeClass),
-      el("b", req.id),
-      el("span", req.title || ""),
-      el("span", "версія " + req.hash.slice(0, 12), "mono muted"),
-    );
-    if (req.approval) {
-      summary.append(el("span",
-        "підпис: " + req.approval.approved_by + ", " + time(req.approval.approved_at) +
-        ", версія " + String(req.approval.req_hash).slice(0, 12), "muted"));
-    }
-    const body = el("div", null, "body");
-    if (!data.live) {
-      body.append(el("h3", "Картка"), el("pre", req.files["requirement.md"] || ""));
-      body.append(el("h3", "Зміст"), el("pre", req.files["content.json"] || ""));
+  function requirementCard(req) {
+    const [label, cls] = REQ_STATE[req.state];
+    const head = el("div", null, "row");
+    add(head, badge(label, cls), el("span", "версія " + short(req.hash, 12), "mono muted"),
+      req.approval ? el("span", "підпис: " + req.approval.approved_by + ", " + time(req.approval.approved_at) + ", версія " + short(req.approval.req_hash, 12), "muted") : null);
+    const details = el("details", null, "plain");
+    details.id = "requirement";
+    details.open = req.state !== "approved" || sessionStorage.getItem("factory.req." + req.id) === "1";
+    details.addEventListener("toggle", () => sessionStorage.setItem("factory.req." + req.id, details.open ? "1" : ""));
+    details.append(el("summary", live ? "Переглянути або змінити вимогу" : "Переглянути вимогу"));
+    if (!live) {
+      add(details, el("h3", "Картка"), el("pre", req.files["requirement.md"] || ""), el("h3", "Зміст"), el("pre", req.files["content.json"] || ""));
+      if (req.state !== "approved") add(details, el("h3", "Погодити"), cli("approve " + data.project + " --task " + req.id + " --by <імʼя>"));
     } else {
       const status = el("span", "", "muted");
       const save = el("button", "Зберегти"); save.type = "button"; save.disabled = true;
       const approve = el("button", "Погодити цю версію", "primary"); approve.type = "button";
       approve.disabled = req.state === "approved";
       const markDirty = () => {
-        save.disabled = false; approve.disabled = true;
-        status.className = "muted";
-        status.textContent = "є незбережені зміни; збережіть перед погодженням";
+        dirty = true; save.disabled = false; approve.disabled = true;
+        status.className = "muted"; status.textContent = "є незбережені зміни; збережи перед погодженням";
       };
       const content = contentEditor(req.files["content.json"] || "", markDirty);
-      const card = el("textarea"); card.rows = 20; card.value = req.files["requirement.md"] || "";
-      const trace = el("textarea", null, "code"); trace.rows = 14;
-      trace.value = req.files["requirement.json"] || "";
-      card.addEventListener("input", markDirty);
+      const cardText = el("textarea"); cardText.rows = 18; cardText.value = req.files["requirement.md"] || "";
+      const trace = el("textarea", null, "code"); trace.rows = 12; trace.value = req.files["requirement.json"] || "";
+      cardText.addEventListener("input", markDirty);
       trace.addEventListener("input", markDirty);
-      const by = el("input"); by.value = data.live.defaultBy || ""; by.placeholder = "Хто погоджує";
-      save.addEventListener("click", () => api(req.id, "save", {
-        by: by.value,
-        files: {
-          "content.json": content.value(),
-          "requirement.md": card.value,
-          "requirement.json": trace.value,
-        },
+      save.addEventListener("click", () => act("requirements/" + req.id + "/save", {
+        files: { "content.json": content.value(), "requirement.md": cardText.value, "requirement.json": trace.value },
       }, status));
-      approve.addEventListener("click", () => api(req.id, "approve", { by: by.value }, status));
-      const actions = el("div", null, "actions");
-      actions.append(by, save, approve, status);
-      body.append(
-        el("h3", "Зміст · content.json"), content.node,
-        el("h3", "Картка · requirement.md"), card,
+      approve.addEventListener("click", () => { if (!who()) { status.className = "error"; status.textContent = "вкажи, хто діє (поле вгорі)"; } else act("requirements/" + req.id + "/approve", {}, status); });
+      add(details, el("h3", "Зміст · content.json"), content.node, el("h3", "Картка · requirement.md"), cardText,
         el("h3", "Трасування критеріїв до перевірок · requirement.json"), trace,
-        actions,
-        el("div", "Будь-яке збереження змінює версію вимоги, і попередній підпис перестає діяти.", "muted"),
-      );
+        add(el("div", null, "row"), save, approve, status),
+        el("p", "Будь-яке збереження змінює версію вимоги, і попередній підпис перестає діяти.", "muted"));
     }
-    details.append(summary, body);
-    reqNode.append(details);
+    return card("Вимога · " + (req.title || req.id), head, details);
   }
 
-  // ---- Рішення людини ----
-  const decisionsNode = document.getElementById("decisions");
-  if (!decisions.length) decisionsNode.append(el("p", "Рішень ще немає.", "muted"));
-  else {
-    const table = el("table");
-    const head = el("tr");
-    ["#", "Час", "Хто", "Задача", "Подія", "Статус", "SHA", "Версія вимоги", "Примітка", "Хеш"].forEach((name) => head.append(el("th", name)));
-    table.append(head);
-    for (const event of decisions) {
-      const row = el("tr");
-      [event.seq, time(event.ts), event.actor || event.role, event.task || "", event.event]
-        .forEach((value) => row.append(el("td", String(value))));
-      row.append(
-        el("td", event.status || ""),
-        el("td", event.sha ? event.sha.slice(0, 10) : "", "mono"),
-        el("td", event.req_hash ? event.req_hash.slice(0, 12) : "", "mono"),
-        el("td", event.note || ""),
-        el("td", event.hash.slice(0, 10), "mono"),
-      );
-      table.append(row);
-    }
-    decisionsNode.append(table);
-  }
+  // ---------- вигляд завдання ----------
+  function taskView(task) {
+    const view = [];
+    const req = reqOf(task);
+    const taskRuns = allRuns.filter((run) => run.task === task);
+    const waiting = [...queue.values()].filter((event) => event.task === task);
+    const paused = taskRuns.filter((run) => run.status === "AWAITING_HUMAN");
 
-  // ---- Черга на рішення людини ----
-  const queueNode = document.getElementById("queue");
-  const limitText = data.queueMax ? " з " + data.queueMax + " дозволених" : "";
-  queueNode.append(el("p", "У черзі " + queue.size + limitText + ". Коли черга повна, фабрика не починає нових платних викликів.", queue.size >= (data.queueMax || Infinity) ? "error" : "muted"));
-  if (queue.size) {
-    const table = el("table");
-    const head = el("tr");
-    ["Коміт", "Задача", "Запуск", "Чекає з", "Що зробити"].forEach((name) => head.append(el("th", name)));
-    table.append(head);
-    for (const event of queue.values()) {
-      const row = el("tr");
-      row.append(
-        el("td", event.sha.slice(0, 10), "mono"),
-        el("td", event.task || ""),
-        el("td", event.run_id, "mono"),
-        el("td", time(event.ts)),
-        el("td", "promote або dismiss --run " + event.run_id, "mono"),
-      );
-      table.append(row);
+    // Що потрібно від людини.
+    const todo = el("ul");
+    if (!req) todo.append(el("li", "Вимоги для цього завдання немає в control/requirements."));
+    else if (req.state !== "approved") {
+      const item = el("li", req.state === "stale" ? "Вимогу змінено після погодження: переглянь і погодь нову версію. " : "Вимогу ще не погоджено: без цього фабрика не почне роботу. ");
+      const go = el("a", "Перейти до вимоги"); go.href = "#"; go.addEventListener("click", (event) => { event.preventDefault(); const node = document.getElementById("requirement"); node.open = true; node.scrollIntoView({ behavior: "smooth" }); });
+      item.append(go);
+      todo.append(item);
     }
-    queueNode.append(table);
-  }
-
-  // ---- Порівняння запусків ----
-  const compareNode = document.getElementById("compare");
-  const groups = new Map();
-  const compareTable = el("table");
-  const compareHead = el("tr");
-  ["Група", "Запуск", "База", "Вимога", "Правила", "Кандидат", "Спроб", "Моделі", "$", "Хвилин", "Статус"].forEach((name) => compareHead.append(el("th", name)));
-  compareTable.append(compareHead);
-  for (const run of list) {
-    const first = run.events[0];
-    const baseSha = (run.events.find((event) => event.stage === "preflight") || {}).sha;
-    const req = (run.events.findLast((event) => event.req_hash) || {}).req_hash;
-    const rules = first.rules_hash;
-    let group = "не зафіксовано";
-    if (baseSha && req && rules) {
-      const key = baseSha + req + rules;
-      if (!groups.has(key)) groups.set(key, String.fromCharCode(65 + groups.size));
-      group = groups.get(key);
+    for (const run of paused) {
+      const final = run.events.findLast((event) => event.event === "run.paused");
+      todo.append(add(el("li"), el("span", "Запуск " + run.id + " зупинено: " + ((final && final.note) || "причина не вказана") + ". "),
+        action("Продовжити", "resume " + data.project + " --run " + run.id, (status) => act("runs/" + run.id + "/resume", {}, status), { cls: "primary", needsWho: false })));
     }
-    const models = [...new Set(run.events.filter(isCall).map((event) => event.model))].join(", ");
-    const attempts = Math.max(0, ...run.events.map((event) => event.attempt || 0));
-    const minutes = (new Date(run.events.at(-1).ts) - new Date(first.ts)) / 60000;
-    const row = el("tr");
-    row.append(
-      el("td", group),
-      el("td", run.id, "mono"),
-      el("td", baseSha ? baseSha.slice(0, 8) : "", "mono"),
-      el("td", req ? req.slice(0, 8) : "", "mono"),
-      el("td", rules ? rules.slice(0, 8) : "", "mono"),
-      el("td", run.events.some((event) => event.event === "candidate.provided") ? "наданий" : "виконавець"),
-      el("td", String(attempts)),
-      el("td", models),
-      el("td", money(run.cost)),
-      el("td", minutes.toFixed(1)),
-      el("td", run.status),
-    );
-    compareTable.append(row);
-  }
-  compareNode.append(compareTable);
-
-  // ---- Регресійний набір ----
-  const regNode = document.getElementById("regression");
-  if (!data.regression) regNode.append(el("p", "Регресійний набір ще не запускався (команда regress).", "muted"));
-  else {
-    const reg = data.regression;
-    const line = el("p");
-    line.append(
-      el("span", reg.status, "badge " + (reg.status === "REGRESSION_PASSED" ? "ACCEPTED" : "REJECTED")),
-      el("span", " " + reg.id + " · " + time(reg.ts) + " · правила " + reg.rules_hash.slice(0, 8), "muted"),
-    );
-    regNode.append(line);
-    if (reg.cases) {
-      const cases = el("table");
-      const head = el("tr");
-      ["Дефект", "Що зламано", "Звідки", "Має зловити", "Спіймано", "Усі перевірки, що впали"].forEach((name) => head.append(el("th", name)));
-      cases.append(head);
-      for (const entry of reg.cases) {
-        const row = el("tr");
-        row.append(
-          el("td", entry.id, "mono"),
-          el("td", entry.what || "", "note"),
-          el("td", entry.origin || "", "note"),
-          el("td", entry.expect.join(", "), "mono"),
-          el("td", entry.caught ? "так" : "НІ" + (entry.broken ? ": " + entry.broken : "")),
-          el("td", entry.failed.join(", "), "note"),
-        );
-        cases.append(row);
-      }
-      regNode.append(cases, el("h3", "Внесок перевірок"));
-      const contrib = el("table");
-      const head2 = el("tr");
-      ["Перевірка", "Час, мс", "Ловить дефектів", "З них лише вона", "Висновок"].forEach((name) => head2.append(el("th", name)));
-      contrib.append(head2);
-      for (const [check, value] of Object.entries(reg.contribution)) {
-        const row = el("tr");
-        const verdict = value.only.length
-          ? "незамінна для: " + value.only.join(", ")
-          : value.catches.length
-            ? "дублює інші перевірки на цьому наборі"
-            : "не спіймала жодного дефекту: потрібен приклад або перевірка зайва";
-        row.append(
-          el("td", check, "mono"),
-          el("td", value.ms === null ? "" : String(value.ms)),
-          el("td", String(value.catches.length)),
-          el("td", String(value.only.length)),
-          el("td", verdict, "note"),
-        );
-        contrib.append(row);
-      }
-      regNode.append(contrib);
+    for (const event of waiting) {
+      const run = runs.get(event.run_id);
+      todo.append(add(el("li"), el("span", "Прийнятий коміт " + short(event.sha) + " (запуск " + event.run_id + ") чекає твого рішення з " + time(event.ts) + "."), decisionControls(run)));
     }
-  }
-
-  // ---- Правила і власники ----
-  const ownersNode = document.getElementById("owners");
-  if (!data.owners) ownersNode.append(el("p", "Реєстру власників (control/owners.json) немає.", "error"));
-  else {
-    if (data.owners.orphans.length) ownersNode.append(el("p", "Правила без власника: " + data.owners.orphans.join(", "), "error"));
-    if (data.owners.overdue.length) ownersNode.append(el("p", "Прострочено перегляд: " + data.owners.overdue.join(", "), "error"));
-    const table = el("table");
-    const head = el("tr");
-    ["Файл правил", "Власник", "Навіщо", "Переглянути до"].forEach((name) => head.append(el("th", name)));
-    table.append(head);
-    for (const file of data.owners.files) {
-      const row = el("tr");
-      row.append(el("td", file.path, "mono"), el("td", file.owner || "НЕМАЄ"), el("td", file.why || "", "note"), el("td", file.review_by || ""));
-      table.append(row);
-    }
-    ownersNode.append(table);
-  }
-
-  // ---- Докази запуску ----
-  function evidenceBlock(run) {
-    const box = el("div", null, "evidence");
-    const ev = data.evidence[run.id];
-    box.append(el("h3", "Докази"));
-    if (!ev || (!ev.gates.length && !ev.images.length)) {
-      box.append(el("p", "Файлів доказів немає.", "muted"));
-      return box;
-    }
-    const base = data.evidenceBase + run.id + "/";
-    const link = (name, text) => {
-      const a = el("a", text || name);
-      a.href = base + name;
-      a.target = "_blank";
-      return a;
-    };
-    const seal = el("p");
-    if (!ev.manifest) seal.append(el("span", "Маніфесту немає: запуск завершився до появи маніфестів доказів.", "muted"));
-    else if (ev.ok) {
-      seal.append(el("span", "Маніфест цілий", "badge ACCEPTED"), el("span", " хеш у журналі " + ev.hash.slice(0, 16) + " · ", "mono muted"), link("evidence.json"));
+    const calm = !todo.children.length;
+    const need = card("Що потрібно від людини");
+    need.classList.add("need");
+    if (calm) { need.classList.add("calm"); need.append(el("p", "Зараз нічого: вимогу погоджено, немає зупинених запусків і комітів у черзі.")); }
+    else need.append(todo);
+    // Запуск роботи.
+    const start = el("div", null, "row");
+    const canRun = req && req.state === "approved";
+    if (live) {
+      const status = el("span", "", "muted");
+      const run = el("button", "Запустити фабрику для " + task, calm ? "primary" : ""); run.disabled = !canRun;
+      run.addEventListener("click", () => act("tasks/" + task + "/run", {}, status));
+      const ref = el("input"); ref.placeholder = "git-ref готового коміту";
+      const check = el("button", "Перевірити готовий коміт"); check.disabled = !canRun;
+      check.addEventListener("click", () => { if (!ref.value.trim()) { status.className = "error"; status.textContent = "вкажи git-ref"; } else act("tasks/" + task + "/run", { candidate: ref.value.trim() }, status); });
+      const reg = el("button", "Прогнати регресійний набір");
+      reg.addEventListener("click", () => act("tasks/" + task + "/regress", {}, status));
+      add(start, run, ref, check, reg, status);
     } else {
-      seal.append(el("span", "Докази не збігаються з журналом", "badge REJECTED"), el("span", " " + ev.problems.join("; ")));
+      add(start, el("span", "Запуск: ", "muted"), cli("run " + data.project + " --task " + task));
     }
-    if (ev.handoff) seal.append(el("span", " · "), link(ev.handoff, "передача людині (handoff.md)"));
-    box.append(seal);
-    const table = el("table");
-    const head = el("tr");
-    ["Gate", "Вердикт", "Пройдено", "Набір перевірок", "Подробиці", "Звіт"].forEach((name) => head.append(el("th", name)));
-    table.append(head);
-    for (const gate of ev.gates) {
-      const row = el("tr");
-      const failed = gate.checks.filter((check) => !check.pass).map((check) => check.id + ": " + (check.message || "клас " + check.class));
-      const details = [...failed, ...gate.violations, ...gate.failures.map((f) => (typeof f === "string" ? f : JSON.stringify(f)))];
-      const verdictCell = el("td");
-      verdictCell.append(el("span", gate.verdict || "?", "badge " + (gate.verdict === "PASS" ? "ACCEPTED" : gate.verdict === "FAIL" ? "REJECTED" : "other")));
-      const reportCell = el("td");
-      reportCell.append(link(gate.file));
-      row.append(
-        el("td", gate.gate),
-        verdictCell,
-        el("td", gate.total === undefined ? "" : gate.passed + " / " + gate.total),
-        el("td", gate.checks_hash ? gate.checks_hash.slice(0, 10) : "", "mono"),
-        el("td", details.join("\n") || (gate.verdict === "PASS" ? gate.info || "" : gate.reason || ""), "note"),
-        reportCell,
-      );
-      table.append(row);
+    add(need, el("h3", "Запустити роботу"), start);
+    view.push(need);
+
+    if (req) view.push(requirementCard(req));
+
+    // Запуски зі шляхом.
+    const runsCard = card("Запуски · " + taskRuns.length);
+    if (!taskRuns.length) runsCard.append(el("p", "Запусків ще не було.", "muted"));
+    else {
+      runsCard.append(el("p", "Шлях показано за чинним конвеєром. Натисни на крок, щоб побачити його перевірки, вартість і записи журналу. Обведений крок є місцем зупинки.", "muted"));
+      const remembered = sessionStorage.getItem("factory.run." + task);
+      taskRuns.forEach((run, index) => runsCard.append(runBlock(run, remembered === null ? index === 0 : remembered === run.id)));
     }
-    const scroll = el("div", null, "scroll");
-    scroll.append(table);
-    box.append(scroll);
-    if (ev.findings.length) {
-      box.append(el("h3", "Зауваження рецензента"));
-      const list = el("ul");
-      for (const finding of ev.findings) {
-        list.append(el("li", "[" + (finding.severity || "?") + "] " + (finding.criterion || "") + " " + (finding.problem || "") + (finding.evidence ? " · " + finding.evidence : "")));
+    view.push(runsCard);
+
+    // Критерії та перевірки.
+    const trace = traceOf(task);
+    if (req && trace) {
+      const text = req.files["requirement.md"] || "";
+      const reg = data.regression[task];
+      const rows = [];
+      for (const [id, criterion] of Object.entries(trace.criteria || {})) {
+        const match = text.match(new RegExp("\\*\\*" + id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\*\\*\\s+([\\s\\S]*?)(?=\\n- \\*\\*|\\n\\n|$)"));
+        const words = match ? match[1].replace(/\s+/g, " ").trim() : "";
+        (criterion.checks || []).forEach((ref, index) => {
+          const contribution = reg && reg.contribution ? reg.contribution[ref] : null;
+          rows.push([
+            index ? "" : { text: id, cls: "mono" },
+            index ? "" : { text: words, cls: "wrap" },
+            { text: ref, cls: "mono" },
+            ref.startsWith("holdout/") ? "закрита" : "публічна",
+            ownerOf("checks/" + ref + ".mjs") || { text: "НЕМАЄ", cls: "error" },
+            contribution ? contribution.catches.length + " (лише вона: " + contribution.only.length + ")" : "",
+            contribution && contribution.ms !== null ? contribution.ms : "",
+          ]);
+        });
       }
-      box.append(list);
+      view.push(card("Критерії та перевірки завдання",
+        el("p", "Клас ризику, заявлений у вимозі: " + trace.risk + ". Закриті перевірки виконавець не бачить: до нього повертається лише клас помилки.", "muted"),
+        table(["Критерій", "Що вимагає", "Перевірка", "Вид", "Власник", "Ловить дефектів", "мс"], rows)));
     }
-    if (ev.images.length) {
-      box.append(el("h3", "Знімки блоку"));
-      const shots = el("div", null, "shots");
-      for (const name of ev.images) {
-        const a = link(name, "");
-        const img = el("img");
-        img.src = base + name;
-        img.alt = name;
-        img.loading = "lazy";
-        a.append(img, el("span", name, "mono muted"));
-        shots.append(a);
-      }
-      box.append(shots);
+
+    // Регресійний набір завдання.
+    const reg = data.regression[task];
+    const regCard = card("Регресійний набір завдання");
+    if (!reg) regCard.append(el("p", "Ще не запускався. Набір відтворює еталон і відомі дефекти та перевіряє, що правила досі їх ловлять.", "muted"));
+    else {
+      add(regCard, add(el("p", null, "row"), badge(reg.status === "REGRESSION_PASSED" ? "Усі дефекти спіймано" : reg.status, STATUS_CLASS[reg.status] || "s-error"),
+        el("span", reg.id + " · " + time(reg.ts) + " · правила " + short(reg.rules_hash, 8), "muted")));
+      if (reg.cases) regCard.append(table(["Дефект", "Що зламано", "Звідки", "Має зловити", "Спіймано", "Усі перевірки, що впали"], reg.cases.map((entry) => [
+        { text: entry.id, cls: "mono" }, { text: entry.what || "", cls: "wrap" }, { text: entry.origin || "", cls: "wrap" }, { text: entry.expect.join(", "), cls: "mono" },
+        entry.caught ? "так" : { text: "НІ" + (entry.broken ? ": " + entry.broken : ""), cls: "error" }, { text: entry.failed.join(", "), cls: "wrap" },
+      ])));
     }
-    return box;
+    view.push(regCard);
+
+    // Історія рішень щодо завдання.
+    const history = projectEvents.filter((event) => event.task === task);
+    if (history.length) view.push(card("Рішення й перевірки щодо завдання", table(["#", "Час", "Хто", "Подія", "Коміт", "Версія вимоги", "Примітка"], history.map((event) => [
+      event.seq, time(event.ts), event.actor || event.role, event.event, { text: short(event.sha), cls: "mono" }, { text: short(event.req_hash, 12), cls: "mono" }, { text: event.note || "", cls: "wrap" },
+    ]))));
+    return view;
   }
 
-  // ---- Запуски ----
-  const columns = ["#", "Час", "Роль", "Етап", "Спроба", "Подія", "Статус", "Код", "мс", "$", "Модель", "SHA", "Вимога", "Примітка", "Хеш"];
-  const runsNode = document.getElementById("runs");
-  if (!list.length) runsNode.append(el("p", "Запусків ще немає.", "muted"));
-  list.forEach((run, index) => {
-    const details = el("details");
-    details.open = index === 0 && !location.hash;
-    const summary = el("summary");
-    const badgeClass = FINAL.includes(run.status) ? run.status : "other";
-    summary.append(
-      el("span", run.status, "badge " + badgeClass),
-      el("b", run.task || "без задачі"),
-      el("span", run.id, "mono muted"),
-      el("span", time(run.events[0].ts), "muted"),
-      el("span", money(run.cost), "muted"),
-    );
-    const table = el("table");
-    const head = el("tr");
-    columns.forEach((name) => head.append(el("th", name)));
-    table.append(head);
-    for (const event of run.events) {
-      const row = el("tr");
-      [
-        event.seq, time(event.ts), event.role, event.stage, event.attempt, event.event, event.status,
-        event.exit_code, event.duration_ms,
-        event.cost_usd === undefined ? "" : money(event.cost_usd), event.model,
-      ].forEach((value) => row.append(el("td", value === undefined ? "" : String(value))));
-      row.append(
-        el("td", event.sha ? event.sha.slice(0, 10) : "", "mono"),
-        el("td", event.req_hash ? event.req_hash.slice(0, 10) : "", "mono"),
-        el("td", event.note || "", "note"),
-        el("td", event.hash.slice(0, 10), "mono"),
-      );
-      table.append(row);
+  // ---------- вигляд проєкту ----------
+  function projectView() {
+    const view = [];
+    const count = (status) => allRuns.filter((run) => run.status === status).length;
+    const isCall = (event) => event.event === "call.finished" || event.event === "call.failed";
+    const total = data.events.reduce((sum, event) => sum + (event.cost_usd || 0), 0);
+    const acceptedShas = new Set(data.events.filter((event) => event.event === "run.finished" && event.status === "ACCEPTED").map((event) => event.sha));
+    const tiles = [
+      ["Завдань", taskIds.length], ["Запусків", allRuns.length], ["Прийнято", count("ACCEPTED")], ["Відхилено", count("REJECTED")],
+      ["Не заслужено", count("NOT_EARNED")], ["Збої середовища", count("ERROR")], ["Чекають людину", count("AWAITING_HUMAN")],
+      ["Черга на рішення", queue.size + (data.limits && data.limits.reviewQueueMax ? " / " + data.limits.reviewQueueMax : "")],
+      ["Платних викликів", data.events.filter(isCall).length], ["Витрати разом", money(total)],
+      ["Прийнятих змін (різних комітів)", acceptedShas.size], ["Ціна прийнятої зміни", acceptedShas.size ? money(total / acceptedShas.size) : "не визначено"],
+    ];
+    const byRole = {};
+    for (const event of data.events) {
+      if (event.cost_usd === undefined) continue;
+      const key = event.stage === "probe" ? "перевірка ізоляції" : event.role === "executor" ? "виконавець" : event.role === "reviewer" ? "рецензент" : event.role;
+      byRole[key] = (byRole[key] || 0) + event.cost_usd;
     }
-    const scroll = el("div", null, "scroll");
-    scroll.append(table);
-    details.append(summary, scroll, evidenceBlock(run));
-    runsNode.append(details);
-  });
+    for (const [role, cost] of Object.entries(byRole)) tiles.push(["Витрати: " + role, money(cost)]);
+    const tilesNode = el("section", null, "tiles");
+    for (const [label, value] of tiles) tilesNode.append(add(el("div", null, "tile"), el("span", label, "muted"), el("b", String(value))));
+    view.push(tilesNode);
+
+    // Керування.
+    const control = card("Керування фабрикою");
+    add(control,
+      el("p", data.stopped ? "STOP увімкнено: фабрика не починає нових платних викликів, запуски зупиняються зі статусом «чекає людину»." : "STOP вимкнено: фабрика працює в межах лімітів.", data.stopped ? "error" : "muted"),
+      add(el("div", null, "row"),
+        live ? action(data.stopped ? "Зняти STOP" : "Увімкнути STOP", "", (status) => act("stop", { on: !data.stopped }, status), { cls: data.stopped ? "primary" : "danger", needsWho: false })
+          : el("span", "STOP вмикається файлом projects/" + data.project + "/STOP", "muted"),
+        action("Перевірити ізоляцію виконавця", "probe " + data.project, (status) => act("probe", {}, status), { needsWho: false })));
+    view.push(control);
+
+    // Черга.
+    const queueCard = card("Черга на рішення людини", el("p", "У черзі " + queue.size + (data.limits && data.limits.reviewQueueMax ? " з " + data.limits.reviewQueueMax + " дозволених" : "") + ". Коли черга повна, фабрика не починає нових платних викликів.", "muted"));
+    if (queue.size) queueCard.append(table(["Коміт", "Завдання", "Запуск", "Чекає з", "Рішення"], [...queue.values()].map((event) => [
+      { text: short(event.sha), cls: "mono" }, event.task, { text: event.run_id, cls: "mono" }, time(event.ts), decisionControls(runs.get(event.run_id)),
+    ])));
+    view.push(queueCard);
+
+    // Конвеєр, ліміти, моделі, класи ризику.
+    const rules = card("Конвеєр, ліміти й автономія");
+    if (data.pipeline) add(rules, el("h3", "Конвеєр"), el("p", "Підготовка: " + data.pipeline.pre.map((s) => STEP_NAME[s] || s).join(" → ")), el("p", "Кожна спроба: " + data.pipeline.attempt.map((s) => STEP_NAME[s] || s).join(" → ")));
+    if (data.limits) {
+      const limits = data.limits;
+      rules.append(el("h3", "Ліміти"));
+      rules.append(table(["Ліміт", "Значення"], [
+        ["Спроб на запуск", limits.maxAttempts], ["Бюджет запуску", "$" + limits.maxCostUsd], ["Час запуску, хв", limits.maxMinutes],
+        ["Повторів кожної перевірки", limits.checkRepeats || 1], ["Черга на рішення людини", limits.reviewQueueMax || "без ліміту"],
+        ...Object.entries(limits.perCall || {}).map(([name, value]) => ["Виклик «" + (STEP_NAME[name] || name) + "»", "$" + value.maxCostUsd + ", " + value.timeoutMinutes + " хв"]),
+      ]));
+    }
+    if (data.routing) add(rules, el("h3", "Моделі"), el("p", "Виконавець: " + ((data.routing.implement && data.routing.implement.ladder) || []).join(" → ") + " (кожна наступна спроба бере наступну модель). Рецензент: " + ((data.routing.review && data.routing.review.model) || "")));
+    if (data.riskClasses) {
+      const MODE = { light: "light: дозвіл дає людина", dim: "dim: дозвіл записує контролер, якщо відкат відрепетирувано", manual: "manual: фабрика не бере такі завдання" };
+      add(rules, el("h3", "Класи ризику патча"), table(["Клас", "Режим", "Що це"], Object.entries(data.riskClasses).map(([name, value]) => [name, MODE[value.mode] || value.mode, { text: value.description || "", cls: "wrap" }])));
+    }
+    view.push(rules);
+
+    // Правила проєкту та власники.
+    const owners = card("Правила проєкту та їхні власники", el("p", "Тут лише спільні правила. Перевірки й регресійні набори конкретних завдань показано на вкладках завдань.", "muted"));
+    if (!data.owners) owners.append(el("p", "Реєстру власників (control/owners.json) немає.", "error"));
+    else {
+      if (data.owners.orphans.length) owners.append(el("p", "Правила без власника: " + data.owners.orphans.join(", "), "error"));
+      if (data.owners.overdue.length) owners.append(el("p", "Прострочено перегляд: " + data.owners.overdue.join(", "), "error"));
+      const shared = data.owners.files.filter((file) => !isTaskRule(file.path));
+      owners.append(table(["Файл правил", "Власник", "Навіщо", "Переглянути до", "Примітка"], shared.map((file) => [
+        { text: file.path, cls: "mono" }, file.owner || { text: "НЕМАЄ", cls: "error" }, { text: file.why || "", cls: "wrap" }, file.review_by || "",
+        /^checks\/(public|holdout)\//.test(file.path) ? { text: "не привʼязана до жодної вимоги", cls: "error" } : "",
+      ])));
+    }
+    view.push(owners);
+
+    // Порівняння запусків.
+    const groups = new Map();
+    const compareRows = allRuns.map((run) => {
+      const first = run.events[0];
+      const baseSha = (run.events.find((event) => event.stage === "preflight") || {}).sha;
+      const req = (run.events.findLast((event) => event.req_hash) || {}).req_hash;
+      const rulesHash = first.rules_hash;
+      let group = "не зафіксовано";
+      if (baseSha && req && rulesHash) {
+        const key = baseSha + req + rulesHash;
+        if (!groups.has(key)) groups.set(key, String.fromCharCode(65 + groups.size));
+        group = groups.get(key);
+      }
+      const models = [...new Set(run.events.filter(isCall).map((event) => event.model))].join(", ");
+      const attempts = Math.max(0, ...run.events.map((event) => event.attempt || 0));
+      const minutes = (new Date(run.events.at(-1).ts) - new Date(first.ts)) / 60000;
+      return [group, run.task, { text: run.id, cls: "mono" }, { text: short(baseSha, 8), cls: "mono" }, { text: short(req, 8), cls: "mono" }, { text: short(rulesHash, 8), cls: "mono" },
+        run.external ? "наданий" : "виконавець", attempts, models, money(run.cost), minutes.toFixed(1), statusBadge(run.status)];
+    });
+    view.push(card("Порівняння запусків", el("p", "Порівнювати можна лише запуски з однаковими умовами: той самий базовий коміт, версія вимоги й відбиток правил. Такі запуски мають однакову літеру групи.", "muted"),
+      table(["Група", "Завдання", "Запуск", "База", "Вимога", "Правила", "Кандидат", "Спроб", "Моделі", "$", "Хвилин", "Статус"], compareRows)));
+
+    // Перевірки самої фабрики й журнал рішень.
+    view.push(card("Рішення людини і перевірки самої фабрики", table(["#", "Час", "Хто", "Завдання", "Подія", "Статус", "Коміт", "Примітка", "Хеш"], projectEvents.map((event) => [
+      event.seq, time(event.ts), event.actor || event.role, event.task || "", event.event, event.status || "", { text: short(event.sha), cls: "mono" }, { text: event.note || "", cls: "wrap" }, { text: short(event.hash), cls: "mono" },
+    ]))));
+    return view;
+  }
+
+  // ---------- вкладки ----------
+  const tabsNode = document.getElementById("tabs");
+  const viewNode = document.getElementById("view");
+  function currentTab() {
+    const hash = decodeURIComponent(location.hash.slice(1));
+    if (hash === "project") return "project";
+    if (taskIds.includes(hash)) return hash;
+    return taskIds[0] || "project";
+  }
+  function render() {
+    const active = currentTab();
+    tabsNode.replaceChildren();
+    for (const task of taskIds) {
+      const req = reqOf(task);
+      const latest = allRuns.find((run) => run.task === task);
+      const needs = (req && req.state !== "approved") || [...queue.values()].some((event) => event.task === task) || allRuns.some((run) => run.task === task && run.status === "AWAITING_HUMAN");
+      const tab = el("button", null, "tab" + (active === task ? " active" : ""));
+      add(tab, el("span", task), latest ? statusBadge(latest.status) : null, needs ? el("span", "● потрібна дія", "s-paused") : null);
+      tab.addEventListener("click", () => { location.hash = encodeURIComponent(task); });
+      tabsNode.append(tab);
+    }
+    const projectTab = el("button", "Проєкт: правила, витрати, черга", "tab" + (active === "project" ? " active" : ""));
+    projectTab.addEventListener("click", () => { location.hash = "project"; });
+    tabsNode.append(projectTab);
+    viewNode.replaceChildren(...(active === "project" ? projectView() : taskView(active)));
+  }
+  window.addEventListener("hashchange", render);
+  render();
+  const savedScroll = sessionStorage.getItem("factory.scroll");
+  if (savedScroll) { sessionStorage.removeItem("factory.scroll"); window.scrollTo(0, Number(savedScroll)); }
+
+  // ---------- фонові роботи й автооновлення (живий режим) ----------
+  if (live) {
+    const jobsNode = document.getElementById("jobs");
+    let stale = false;
+    async function poll() {
+      try {
+        const response = await fetch("/api/" + data.project + "/state", { headers: { "x-factory-token": live.token } });
+        const state = await response.json();
+        const running = (state.jobs || []).filter((job) => job.running);
+        const finished = (state.jobs || []).filter((job) => !job.running).slice(-2);
+        const boxes = [];
+        for (const job of [...running, ...finished]) {
+          const box = el("div", null, "card jobs");
+          add(box, add(el("div", null, "row"), el("b", job.running ? "Виконується: " + job.label : "Завершено: " + job.label),
+            job.running ? null : badge(job.exitCode === 0 ? "успішно" : "код " + job.exitCode, job.exitCode === 0 ? "s-pass" : "s-fail"), el("span", clock(job.started), "muted")),
+            job.tail ? el("pre", job.tail, "mono muted") : null);
+          boxes.push(box);
+        }
+        if (state.head !== data.chain.head || state.stopped !== data.stopped) stale = true;
+        if (stale && !dirty) return reload();
+        if (stale) {
+          const note = el("div", null, "card jobs");
+          const button = el("button", "Оновити сторінку"); button.addEventListener("click", reload);
+          add(note, el("span", "У журналі зʼявились нові події, але в тебе є незбережені зміни. "), button);
+          boxes.unshift(note);
+        }
+        jobsNode.replaceChildren(...boxes);
+      } catch {}
+      setTimeout(poll, 2500);
+    }
+    poll();
+  }
 </script>
 </body>
 </html>
