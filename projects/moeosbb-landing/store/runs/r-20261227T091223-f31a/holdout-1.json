@@ -1,0 +1,25 @@
+{
+  "gate": "holdout",
+  "sha": "f4775b5f502186cd8369cba742154b5d372d9f3b",
+  "base": "b884f94e1067206aa289fffb6c9a3fba3fd566a3",
+  "checks_hash": "c92b69a053ed8eea397dbccb2e85c643e339d1a219f2eef0f1672d18d9667ce2",
+  "verdict": "PASS",
+  "passed": 3,
+  "total": 3,
+  "checks": [
+    {
+      "id": "holdout/accordion-keyboard",
+      "pass": true
+    },
+    {
+      "id": "holdout/accordion-single-open",
+      "pass": true
+    },
+    {
+      "id": "holdout/no-overflow-expanded",
+      "pass": true
+    }
+  ],
+  "reason": null,
+  "feedback": null
+}
