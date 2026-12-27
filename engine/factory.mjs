@@ -2,13 +2,14 @@
 // Контролер фабрики. Єдиний, хто змінює статус запуску, і робить це
 // лише за кодом виходу gate та наявністю його звіту.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openStore } from "./store.mjs";
 import { buildDashboard } from "./dashboard.mjs";
-import { approvalPath, requirementHash } from "./requirement.mjs";
+import { approveRequirement } from "./requirement.mjs";
+import { serve } from "./server.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -131,33 +132,18 @@ function run(projectName, task) {
   if (allPassed) status = "ACCEPTED";
   log({ stage: "verdict", event: "run.finished", status, sha, req_hash: reqHash });
 
-  const dashboard = buildDashboard(ROOT, project.name, store);
+  const dashboard = buildDashboard(ROOT, project, store);
   console.log(`${runId}  ${status}`);
   console.log(`панель: ${dashboard}`);
   process.exitCode = status === "ACCEPTED" ? 0 : 1;
 }
 
-// Погодження вимоги людиною. Підпис прив'язаний до хешу версії:
-// після будь-якої правки вимоги його треба поставити знову.
 function approve(projectName, task, by) {
   const project = loadProject(projectName);
-  const reqHash = requirementHash(project.controlDir, task);
-  if (!reqHash) throw new Error(`Вимоги ${task} немає`);
-  const approval = { task, req_hash: reqHash, approved_by: by, approved_at: new Date().toISOString() };
-  const file = approvalPath(project.controlDir, task);
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(approval, null, 2) + "\n");
   const store = openStore(project.storeDir);
-  store.append({
-    task,
-    role: "human",
-    actor: by,
-    stage: "approval",
-    event: "requirement.approved",
-    req_hash: reqHash,
-  });
-  buildDashboard(ROOT, project.name, store);
-  console.log(`${task} погоджено: ${by}, версія ${reqHash.slice(0, 12)}`);
+  const approval = approveRequirement(project.controlDir, store, task, by);
+  buildDashboard(ROOT, project, store);
+  console.log(`${task} погоджено: ${approval.approved_by}, версія ${approval.req_hash.slice(0, 12)}`);
 }
 
 function status(projectName) {
@@ -181,7 +167,7 @@ function status(projectName) {
 
 function dashboard(projectName) {
   const project = loadProject(projectName);
-  console.log(buildDashboard(ROOT, project.name, openStore(project.storeDir)));
+  console.log(buildDashboard(ROOT, project, openStore(project.storeDir)));
 }
 
 const [command, projectName, ...rest] = process.argv.slice(2);
@@ -194,6 +180,9 @@ try {
   if (command === "run" && projectName && flag("task")) run(projectName, flag("task"));
   else if (command === "approve" && projectName && flag("task") && flag("by")) {
     approve(projectName, flag("task"), flag("by"));
+  } else if (command === "serve" && projectName) {
+    const project = loadProject(projectName);
+    serve(ROOT, project, openStore(project.storeDir), Number(flag("port") ?? 4173));
   } else if (command === "status" && projectName) status(projectName);
   else if (command === "dashboard" && projectName) dashboard(projectName);
   else {
@@ -202,6 +191,7 @@ try {
         "Використання:",
         "  node engine/factory.mjs run <project> --task <ID>",
         "  node engine/factory.mjs approve <project> --task <ID> --by <імʼя>",
+        "  node engine/factory.mjs serve <project> [--port 4173]",
         "  node engine/factory.mjs status <project>",
         "  node engine/factory.mjs dashboard <project>",
       ].join("\n"),

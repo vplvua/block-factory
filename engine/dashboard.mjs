@@ -1,20 +1,29 @@
-// Панель будується лише з events.jsonl: жодного іншого джерела даних.
-// Тому будь-яке число на панелі можна звірити із сирим журналом.
+// Панель. Запуски, витрати й рішення беруться лише з events.jsonl, тому
+// будь-яке число можна звірити із сирим журналом. Вимоги показуються з
+// control/ як є. У статичному файлі панель лише для читання; редагування
+// й погодження доступні, коли її віддає локальний сервер (команда serve).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { listRequirements } from "./requirement.mjs";
 
-export function buildDashboard(root, projectName, store) {
+export function renderDashboard(project, store, live = null) {
   const data = {
-    project: projectName,
+    project: project.name,
     builtAt: new Date().toISOString(),
     chain: store.verify(),
     events: store.read(),
+    requirements: listRequirements(project.controlDir),
+    live,
   };
   const json = JSON.stringify(data).replace(/</g, "\\u003c");
+  return TEMPLATE.replace("__DATA__", () => json);
+}
+
+export function buildDashboard(root, project, store) {
   const outDir = join(root, "dashboard");
   mkdirSync(outDir, { recursive: true });
-  const outFile = join(outDir, `${projectName}.html`);
-  writeFileSync(outFile, TEMPLATE.replace("__DATA__", () => json));
+  const outFile = join(outDir, `${project.name}.html`);
+  writeFileSync(outFile, renderDashboard(project, store));
   return outFile;
 }
 
@@ -42,13 +51,14 @@ const TEMPLATE = `<!doctype html>
   main { max-width: 1100px; margin: 0 auto; display: grid; gap: 20px; }
   h1 { margin: 0; font-size: 22px; }
   h2 { margin: 0 0 8px; font-size: 15px; }
+  h3 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
   .muted { color: var(--muted); }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
   .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .tile, .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
   .tile { padding: 14px 16px; }
   .tile b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
-  .card { padding: 16px; }
+  .card { padding: 16px; min-width: 0; }
   .chain { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
   .chain.ok { border-left: 4px solid var(--ok); }
   .chain.bad { border-left: 4px solid var(--bad); }
@@ -63,16 +73,36 @@ const TEMPLATE = `<!doctype html>
   th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th { color: var(--muted); font-weight: 500; font-size: 12px; }
   td.note { white-space: normal; min-width: 220px; }
+  pre { white-space: pre-wrap; margin: 0; font: inherit; }
+  input, textarea, button { font: inherit; color: inherit; }
+  input, textarea { width: 100%; padding: 8px 10px; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px; }
+  textarea { resize: vertical; }
+  textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  button { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--card); cursor: pointer; }
+  button.primary { background: var(--info); border-color: var(--info); color: #fff; font-weight: 600; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .item { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .item-head { display: flex; gap: 8px; }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0 8px; }
+  .actions input { width: 220px; }
+  .error { color: var(--bad); }
+  .body { padding-bottom: 12px; }
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>Панель фабрики · <span id="project"></span></h1>
-    <div class="muted">Побудовано з events.jsonl · <span id="built"></span></div>
+    <div class="muted"><span id="mode"></span> · <span id="built"></span></div>
   </header>
   <div id="chain" class="chain"></div>
   <section class="tiles" id="tiles"></section>
+  <section class="card">
+    <h2>Вимоги</h2>
+    <div id="requirements"></div>
+  </section>
   <section class="card">
     <h2>Запуски</h2>
     <div id="runs"></div>
@@ -97,6 +127,9 @@ const TEMPLATE = `<!doctype html>
 
   document.getElementById("project").textContent = data.project;
   document.getElementById("built").textContent = time(data.builtAt);
+  document.getElementById("mode").textContent = data.live
+    ? "Живий режим: редагування й погодження увімкнені"
+    : "Статичний знімок, лише читання";
 
   const chain = document.getElementById("chain");
   chain.classList.add(data.chain.ok ? "ok" : "bad");
@@ -138,6 +171,142 @@ const TEMPLATE = `<!doctype html>
     document.getElementById("tiles").append(tile);
   }
 
+  // ---- Вимоги ----
+  const STATE = {
+    approved: ["Погоджено", "ACCEPTED"],
+    stale: ["Погодження застаріло", "REJECTED"],
+    none: ["Не погоджено", "NOT_EARNED"],
+  };
+  const reqNode = document.getElementById("requirements");
+  if (!data.requirements.length) reqNode.append(el("p", "Вимог ще немає.", "muted"));
+
+  async function api(task, action, body, statusNode) {
+    statusNode.className = "muted";
+    statusNode.textContent = "зберігаю…";
+    try {
+      const response = await fetch("/api/requirements/" + task + "/" + action, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-factory-token": data.live.token },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "помилка сервера");
+      location.hash = task;
+      location.reload();
+    } catch (error) {
+      statusNode.className = "error";
+      statusNode.textContent = error.message;
+    }
+  }
+
+  function contentEditor(text, onChange) {
+    const box = el("div");
+    let parsed = null;
+    try { parsed = JSON.parse(text); } catch {}
+    if (!parsed || !Array.isArray(parsed.items)) {
+      const raw = el("textarea", null, "code");
+      raw.rows = 12; raw.value = text; raw.addEventListener("input", onChange);
+      box.append(raw);
+      return { node: box, value: () => raw.value };
+    }
+    const title = el("input"); title.value = parsed.title || "";
+    title.addEventListener("input", onChange);
+    const items = el("div");
+    const addItem = (item) => {
+      const row = el("div", null, "item");
+      const head = el("div", null, "item-head");
+      const question = el("input"); question.value = item.question || "";
+      question.placeholder = "Запитання";
+      const remove = el("button", "Видалити"); remove.type = "button";
+      remove.addEventListener("click", () => { row.remove(); onChange(); });
+      head.append(question, remove);
+      const answer = el("textarea"); answer.rows = 3; answer.value = item.answer || "";
+      answer.placeholder = "Відповідь";
+      question.addEventListener("input", onChange);
+      answer.addEventListener("input", onChange);
+      row.append(head, answer);
+      items.append(row);
+    };
+    parsed.items.forEach(addItem);
+    const add = el("button", "Додати запитання"); add.type = "button";
+    add.style.marginTop = "10px";
+    add.addEventListener("click", () => { addItem({}); onChange(); });
+    box.append(el("div", "Заголовок секції", "muted"), title, items, add);
+    return {
+      node: box,
+      value: () => JSON.stringify({
+        ...parsed,
+        title: title.value,
+        items: [...items.children].map((row) => ({
+          question: row.querySelector("input").value,
+          answer: row.querySelector("textarea").value,
+        })),
+      }, null, 2) + "\\n",
+    };
+  }
+
+  for (const req of data.requirements) {
+    const details = el("details");
+    details.id = req.id;
+    details.open = location.hash === "#" + req.id;
+    const summary = el("summary");
+    const [label, badgeClass] = STATE[req.state];
+    summary.append(
+      el("span", label, "badge " + badgeClass),
+      el("b", req.id),
+      el("span", req.title || ""),
+      el("span", "версія " + req.hash.slice(0, 12), "mono muted"),
+    );
+    if (req.approval) {
+      summary.append(el("span",
+        "підпис: " + req.approval.approved_by + ", " + time(req.approval.approved_at) +
+        ", версія " + String(req.approval.req_hash).slice(0, 12), "muted"));
+    }
+    const body = el("div", null, "body");
+    if (!data.live) {
+      body.append(el("h3", "Картка"), el("pre", req.files["requirement.md"] || ""));
+      body.append(el("h3", "Зміст"), el("pre", req.files["content.json"] || ""));
+    } else {
+      const status = el("span", "", "muted");
+      const save = el("button", "Зберегти"); save.type = "button"; save.disabled = true;
+      const approve = el("button", "Погодити цю версію", "primary"); approve.type = "button";
+      approve.disabled = req.state === "approved";
+      const markDirty = () => {
+        save.disabled = false; approve.disabled = true;
+        status.className = "muted";
+        status.textContent = "є незбережені зміни; збережіть перед погодженням";
+      };
+      const content = contentEditor(req.files["content.json"] || "", markDirty);
+      const card = el("textarea"); card.rows = 20; card.value = req.files["requirement.md"] || "";
+      const trace = el("textarea", null, "code"); trace.rows = 14;
+      trace.value = req.files["requirement.json"] || "";
+      card.addEventListener("input", markDirty);
+      trace.addEventListener("input", markDirty);
+      const by = el("input"); by.value = data.live.defaultBy || ""; by.placeholder = "Хто погоджує";
+      save.addEventListener("click", () => api(req.id, "save", {
+        by: by.value,
+        files: {
+          "content.json": content.value(),
+          "requirement.md": card.value,
+          "requirement.json": trace.value,
+        },
+      }, status));
+      approve.addEventListener("click", () => api(req.id, "approve", { by: by.value }, status));
+      const actions = el("div", null, "actions");
+      actions.append(by, save, approve, status);
+      body.append(
+        el("h3", "Зміст · content.json"), content.node,
+        el("h3", "Картка · requirement.md"), card,
+        el("h3", "Трасування критеріїв до перевірок · requirement.json"), trace,
+        actions,
+        el("div", "Будь-яке збереження змінює версію вимоги, і попередній підпис перестає діяти.", "muted"),
+      );
+    }
+    details.append(summary, body);
+    reqNode.append(details);
+  }
+
+  // ---- Рішення людини ----
   const decisionsNode = document.getElementById("decisions");
   if (!decisions.length) decisionsNode.append(el("p", "Рішень ще немає.", "muted"));
   else {
@@ -158,12 +327,13 @@ const TEMPLATE = `<!doctype html>
     decisionsNode.append(table);
   }
 
+  // ---- Запуски ----
   const columns = ["#", "Час", "Роль", "Етап", "Подія", "Статус", "Код", "мс", "$", "SHA", "Вимога", "Примітка", "Хеш"];
   const runsNode = document.getElementById("runs");
   if (!list.length) runsNode.append(el("p", "Запусків ще немає.", "muted"));
   list.forEach((run, index) => {
     const details = el("details");
-    details.open = index === 0;
+    details.open = index === 0 && !location.hash;
     const summary = el("summary");
     const badgeClass = FINAL.includes(run.status) ? run.status : "other";
     summary.append(

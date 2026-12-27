@@ -22,13 +22,14 @@
   main { max-width: 1100px; margin: 0 auto; display: grid; gap: 20px; }
   h1 { margin: 0; font-size: 22px; }
   h2 { margin: 0 0 8px; font-size: 15px; }
+  h3 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
   .muted { color: var(--muted); }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
   .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .tile, .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
   .tile { padding: 14px 16px; }
   .tile b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
-  .card { padding: 16px; }
+  .card { padding: 16px; min-width: 0; }
   .chain { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
   .chain.ok { border-left: 4px solid var(--ok); }
   .chain.bad { border-left: 4px solid var(--bad); }
@@ -43,16 +44,36 @@
   th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th { color: var(--muted); font-weight: 500; font-size: 12px; }
   td.note { white-space: normal; min-width: 220px; }
+  pre { white-space: pre-wrap; margin: 0; font: inherit; }
+  input, textarea, button { font: inherit; color: inherit; }
+  input, textarea { width: 100%; padding: 8px 10px; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px; }
+  textarea { resize: vertical; }
+  textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  button { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--line);
+    background: var(--card); cursor: pointer; }
+  button.primary { background: var(--info); border-color: var(--info); color: #fff; font-weight: 600; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .item { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .item-head { display: flex; gap: 8px; }
+  .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0 8px; }
+  .actions input { width: 220px; }
+  .error { color: var(--bad); }
+  .body { padding-bottom: 12px; }
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>Панель фабрики · <span id="project"></span></h1>
-    <div class="muted">Побудовано з events.jsonl · <span id="built"></span></div>
+    <div class="muted"><span id="mode"></span> · <span id="built"></span></div>
   </header>
   <div id="chain" class="chain"></div>
   <section class="tiles" id="tiles"></section>
+  <section class="card">
+    <h2>Вимоги</h2>
+    <div id="requirements"></div>
+  </section>
   <section class="card">
     <h2>Запуски</h2>
     <div id="runs"></div>
@@ -62,7 +83,7 @@
     <div id="decisions" class="scroll"></div>
   </section>
 </main>
-<script id="data" type="application/json">{"project":"moeosbb-landing","builtAt":"2026-12-26T20:34:22.306Z","chain":{"ok":true,"count":8,"brokenAt":null,"head":"d4a13e3f68407a98dc382242d871e54917f96f4c2bbadbbc0d181054dc85015c"},"events":[{"seq":1,"ts":"2026-12-26T19:47:49.008Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"0000000000000000000000000000000000000000000000000000000000000000","hash":"56b3391b4ffc4fd0c567d8b30b355e2c3b164a5cfe87e8ed76b290ed7fa06971"},{"seq":2,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"preflight","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","exit_code":0,"duration_ms":66,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"56b3391b4ffc4fd0c567d8b30b355e2c3b164a5cfe87e8ed76b290ed7fa06971","hash":"79259905a05dc1f57a70aeb022f24c9c353bf2629fcc2db162cfa08c4a09743b"},{"seq":3,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"spec","event":"gate.missing","status":"NOT_EARNED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","note":"обов'язковий gate ще не реалізований","prev":"79259905a05dc1f57a70aeb022f24c9c353bf2629fcc2db162cfa08c4a09743b","hash":"071bfaa076f01c81a3d21fcc47f43b6c8c55336f70ac80668ef4988efd2541f0"},{"seq":4,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"verdict","event":"run.finished","status":"NOT_EARNED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","prev":"071bfaa076f01c81a3d21fcc47f43b6c8c55336f70ac80668ef4988efd2541f0","hash":"fe8c84f32a30b4d0682aa8432444a52fe9bb4030ab0a558c6a8c5845531ea320"},{"seq":5,"ts":"2026-12-26T20:34:22.205Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"fe8c84f32a30b4d0682aa8432444a52fe9bb4030ab0a558c6a8c5845531ea320","hash":"5a4f47d21a18df4a1fdd67b787df5358080035203df60a5452fc2540c07996d9"},{"seq":6,"ts":"2026-12-26T20:34:22.278Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"preflight","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","exit_code":0,"duration_ms":72,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"5a4f47d21a18df4a1fdd67b787df5358080035203df60a5452fc2540c07996d9","hash":"e7ae839d02dd0896e4f4fff7f2fa1beb821a977540bae9cf1520afa3dd3e7b37"},{"seq":7,"ts":"2026-12-26T20:34:22.305Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"spec","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"59fc860dfd645584d5ad9a04aef7d6af7324132276e3a35b078d94c7cdb1c04e","exit_code":1,"duration_ms":27,"event":"gate.failed","status":"REJECTED","note":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/","prev":"e7ae839d02dd0896e4f4fff7f2fa1beb821a977540bae9cf1520afa3dd3e7b37","hash":"be37526244b1d2a92333deb4c0b44598c2f54b84499dc6f608a8ae9a744a8abc"},{"seq":8,"ts":"2026-12-26T20:34:22.306Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"verdict","event":"run.finished","status":"REJECTED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"59fc860dfd645584d5ad9a04aef7d6af7324132276e3a35b078d94c7cdb1c04e","prev":"be37526244b1d2a92333deb4c0b44598c2f54b84499dc6f608a8ae9a744a8abc","hash":"d4a13e3f68407a98dc382242d871e54917f96f4c2bbadbbc0d181054dc85015c"}]}</script>
+<script id="data" type="application/json">{"project":"moeosbb-landing","builtAt":"2026-12-26T21:10:55.048Z","chain":{"ok":true,"count":10,"brokenAt":null,"head":"c92d2051a350783f0109172510862a8636ba8c0bed2cfe076aad82919b076c6b"},"events":[{"seq":1,"ts":"2026-12-26T19:47:49.008Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"0000000000000000000000000000000000000000000000000000000000000000","hash":"56b3391b4ffc4fd0c567d8b30b355e2c3b164a5cfe87e8ed76b290ed7fa06971"},{"seq":2,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"preflight","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","exit_code":0,"duration_ms":66,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"56b3391b4ffc4fd0c567d8b30b355e2c3b164a5cfe87e8ed76b290ed7fa06971","hash":"79259905a05dc1f57a70aeb022f24c9c353bf2629fcc2db162cfa08c4a09743b"},{"seq":3,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"spec","event":"gate.missing","status":"NOT_EARNED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","note":"обов'язковий gate ще не реалізований","prev":"79259905a05dc1f57a70aeb022f24c9c353bf2629fcc2db162cfa08c4a09743b","hash":"071bfaa076f01c81a3d21fcc47f43b6c8c55336f70ac80668ef4988efd2541f0"},{"seq":4,"ts":"2026-12-26T19:47:49.074Z","run_id":"r-20261226T194749-e340","task":"LND-01","role":"controller","stage":"verdict","event":"run.finished","status":"NOT_EARNED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","prev":"071bfaa076f01c81a3d21fcc47f43b6c8c55336f70ac80668ef4988efd2541f0","hash":"fe8c84f32a30b4d0682aa8432444a52fe9bb4030ab0a558c6a8c5845531ea320"},{"seq":5,"ts":"2026-12-26T20:34:22.205Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"intake","event":"run.started","status":"RECEIVED","prev":"fe8c84f32a30b4d0682aa8432444a52fe9bb4030ab0a558c6a8c5845531ea320","hash":"5a4f47d21a18df4a1fdd67b787df5358080035203df60a5452fc2540c07996d9"},{"seq":6,"ts":"2026-12-26T20:34:22.278Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"preflight","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","exit_code":0,"duration_ms":72,"event":"gate.passed","status":"PREFLIGHT_PASSED","prev":"5a4f47d21a18df4a1fdd67b787df5358080035203df60a5452fc2540c07996d9","hash":"e7ae839d02dd0896e4f4fff7f2fa1beb821a977540bae9cf1520afa3dd3e7b37"},{"seq":7,"ts":"2026-12-26T20:34:22.305Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"spec","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"59fc860dfd645584d5ad9a04aef7d6af7324132276e3a35b078d94c7cdb1c04e","exit_code":1,"duration_ms":27,"event":"gate.failed","status":"REJECTED","note":"LND-01.1: перевірки public/component-wiring не існує; LND-01.2: перевірки public/content-exact не існує; LND-01.3: перевірки public/accordion-markup не існує; LND-01.4: перевірки public/accordion-click не існує; LND-01.4: перевірки holdout/accordion-single-open не існує; LND-01.5: перевірки holdout/","prev":"e7ae839d02dd0896e4f4fff7f2fa1beb821a977540bae9cf1520afa3dd3e7b37","hash":"be37526244b1d2a92333deb4c0b44598c2f54b84499dc6f608a8ae9a744a8abc"},{"seq":8,"ts":"2026-12-26T20:34:22.306Z","run_id":"r-20261226T203422-013b","task":"LND-01","role":"controller","stage":"verdict","event":"run.finished","status":"REJECTED","sha":"b884f94e1067206aa289fffb6c9a3fba3fd566a3","req_hash":"59fc860dfd645584d5ad9a04aef7d6af7324132276e3a35b078d94c7cdb1c04e","prev":"be37526244b1d2a92333deb4c0b44598c2f54b84499dc6f608a8ae9a744a8abc","hash":"d4a13e3f68407a98dc382242d871e54917f96f4c2bbadbbc0d181054dc85015c"},{"seq":9,"ts":"2026-12-26T21:10:50.794Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"requirement","event":"requirement.edited","req_hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","prev":"d4a13e3f68407a98dc382242d871e54917f96f4c2bbadbbc0d181054dc85015c","hash":"5d499531a9276682e06522d8896e873e5b796a68cec7ea8759dd22fb093e33b9"},{"seq":10,"ts":"2026-12-26T21:10:55.048Z","task":"LND-01","role":"human","actor":"Vasyl Pashko","stage":"approval","event":"requirement.approved","req_hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","prev":"5d499531a9276682e06522d8896e873e5b796a68cec7ea8759dd22fb093e33b9","hash":"c92d2051a350783f0109172510862a8636ba8c0bed2cfe076aad82919b076c6b"}],"requirements":[{"id":"LND-01","title":"Блок «Часті запитання» на головній сторінці","hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","approval":{"task":"LND-01","req_hash":"48a4c23d2164bc2730bc9698cb3425381acb76f0cb8f7c21d55f6b2d8a809c9a","approved_by":"Vasyl Pashko","approved_at":"2026-12-26T21:10:55.047Z"},"state":"approved","files":{"requirement.md":"# LND-01 · Блок «Часті запитання» на головній сторінці\n\n## Навіщо\n\nВідвідувач лендингу перед реєстрацією має типові запитання про тестовий\nперіод, перенесення даних і роль бухгалтера. Блок відповідає на них на\nсторінці, без звернення в підтримку.\n\n## Що робимо\n\nНовий компонент `faq`: акордеон із запитаннями та відповідями. Тексти\nлежать у `content.json` поруч із цією карткою і є єдиним джерелом змісту.\n\n## Критерії приймання\n\n- **LND-01.1** Блок є окремим компонентом `src/components/faq/faq.{html,css,js}`\n  з експортованою `async function initFaq()`. Він підключений за рецептом\n  із CLAUDE.md: `\u003cdiv id=\"faq-container\">\u003c/div>` в `src/index.html` між\n  `home-container` і `footer-container`, імпорт CSS у `src/styles/main.css`,\n  виклик `initFaq()` у `Promise.all` в `src/scripts/main.js`.\n- **LND-01.2** Секція має заголовок `h2` з текстом із поля `title` файлу\n  `content.json` і містить усі його запитання в тому самому порядку.\n  Тексти запитань і відповідей збігаються з `content.json` дослівно.\n- **LND-01.3** Кожне запитання є елементом `\u003cbutton>` з атрибутами\n  `aria-expanded` та `aria-controls`, що вказує на `id` панелі відповіді.\n  Після завантаження сторінки всі відповіді згорнуті й невидимі.\n- **LND-01.4** Клік по запитанню розгортає відповідь, повторний клік\n  згортає. Одночасно розгорнута не більше ніж одна відповідь.\n- **LND-01.5** Блоком можна керувати з клавіатури: кнопки досяжні через\n  Tab у порядку запитань, Enter і пробіл перемикають відповідь.\n- **LND-01.6** Сторінка не має горизонтального прокручування на ширинах\n  320, 375, 768 і 1200 px, зокрема з розгорнутою найдовшою відповіддю.\n- **LND-01.7** `faq.css` використовує лише токени з `variables.css`:\n  жодних hex-, rgb- чи hsl-кольорів. Анімуються тільки `transform` і\n  `opacity`.\n- **LND-01.8** `npm run build` завершується без помилок. Патч змінює лише\n  `src/components/faq/*`, `src/index.html`, `src/styles/main.css` і\n  `src/scripts/main.js`. Нових залежностей немає.\n\n## Поза обсягом\n\n- Зміни в інших блоках сторінки, у шапці та підвалі.\n- Пункт меню для переходу до блоку.\n- Розмітка schema.org для пошукових систем.\n- Сторінки `about.html`, `contact.html`, `dashboard.html`.\n","content.json":"{\n  \"title\": \"Часті запитання\",\n  \"items\": [\n    {\n      \"question\": \"Чи є тестовий період?\",\n      \"answer\": \"Так, після реєстрації до кінця наступного місяця користуєтесь безкоштовно. \"\n    },\n    {\n      \"question\": \"Чи можна внести історичні дані за попередні періоди?\",\n      \"answer\": \"Так, можна почати облік з будь якого періоду, це не впливає на ціну і не потребує додаткової оплати.\"\n    },\n    {\n      \"question\": \"Як внести початкові дані в програму?\",\n      \"answer\": \"Передайте нам Excel-файли зі списком квартир, власників, показників лічильників і сальдо, і ми внесемо їх у програму. Це безкоштовно.\"\n    },\n    {\n      \"question\": \"Чи потрібен бухгалтер, якщо користуватись вашою програмою?\",\n      \"answer\": \"Сервіс допомагає з обліком витрат та надходжень, формує бухгалтерські проводки та оборотно-сальдові відомості. Проте ви формуєте і подаєте обовʼязкову звітність до контролюючих органів самостійно. Ми рекомендуємо мати бухгалтера.\"\n    },\n    {\n      \"question\": \"Для кого підходить сервіс?\",\n      \"answer\": \"Для об'єднань співвласників, управляючих компаній і незалежних бухгалтерів.\"\n    },\n    {\n      \"question\": \"Що можуть робити мешканці в персональному кабінеті?\",\n      \"answer\": \"Переглядати нарахування та баланс, оплачувати квитанції онлайн, голосувати електронним підписом, спілкуватись у чатах з іншими співвласниками та правліннням, отримувати інформацію про витрати та надходження ОСББ. \"\n    },\n    {\n      \"question\": \"Які додаткові витрати при використанні сервісу?\",\n      \"answer\": \"Жодних додаткових витрат немає. \"\n    }\n  ]\n}\n","requirement.json":"{\n  \"id\": \"LND-01\",\n  \"title\": \"Блок «Часті запитання» на головній сторінці\",\n  \"risk\": \"ui-block\",\n  \"criteria\": {\n    \"LND-01.1\": { \"checks\": [\"public/component-wiring\"] },\n    \"LND-01.2\": { \"checks\": [\"public/content-exact\"] },\n    \"LND-01.3\": { \"checks\": [\"public/accordion-markup\"] },\n    \"LND-01.4\": { \"checks\": [\"public/accordion-click\", \"holdout/accordion-single-open\"] },\n    \"LND-01.5\": { \"checks\": [\"holdout/accordion-keyboard\"] },\n    \"LND-01.6\": { \"checks\": [\"public/no-overflow\", \"holdout/no-overflow-expanded\"] },\n    \"LND-01.7\": { \"checks\": [\"public/design-tokens\"] },\n    \"LND-01.8\": { \"checks\": [\"public/build\", \"public/patch-scope\"] }\n  }\n}\n"}}],"live":null}</script>
 <script>
   const data = JSON.parse(document.getElementById("data").textContent);
   const el = (tag, text, className) => {
@@ -77,6 +98,9 @@
 
   document.getElementById("project").textContent = data.project;
   document.getElementById("built").textContent = time(data.builtAt);
+  document.getElementById("mode").textContent = data.live
+    ? "Живий режим: редагування й погодження увімкнені"
+    : "Статичний знімок, лише читання";
 
   const chain = document.getElementById("chain");
   chain.classList.add(data.chain.ok ? "ok" : "bad");
@@ -118,6 +142,142 @@
     document.getElementById("tiles").append(tile);
   }
 
+  // ---- Вимоги ----
+  const STATE = {
+    approved: ["Погоджено", "ACCEPTED"],
+    stale: ["Погодження застаріло", "REJECTED"],
+    none: ["Не погоджено", "NOT_EARNED"],
+  };
+  const reqNode = document.getElementById("requirements");
+  if (!data.requirements.length) reqNode.append(el("p", "Вимог ще немає.", "muted"));
+
+  async function api(task, action, body, statusNode) {
+    statusNode.className = "muted";
+    statusNode.textContent = "зберігаю…";
+    try {
+      const response = await fetch("/api/requirements/" + task + "/" + action, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-factory-token": data.live.token },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "помилка сервера");
+      location.hash = task;
+      location.reload();
+    } catch (error) {
+      statusNode.className = "error";
+      statusNode.textContent = error.message;
+    }
+  }
+
+  function contentEditor(text, onChange) {
+    const box = el("div");
+    let parsed = null;
+    try { parsed = JSON.parse(text); } catch {}
+    if (!parsed || !Array.isArray(parsed.items)) {
+      const raw = el("textarea", null, "code");
+      raw.rows = 12; raw.value = text; raw.addEventListener("input", onChange);
+      box.append(raw);
+      return { node: box, value: () => raw.value };
+    }
+    const title = el("input"); title.value = parsed.title || "";
+    title.addEventListener("input", onChange);
+    const items = el("div");
+    const addItem = (item) => {
+      const row = el("div", null, "item");
+      const head = el("div", null, "item-head");
+      const question = el("input"); question.value = item.question || "";
+      question.placeholder = "Запитання";
+      const remove = el("button", "Видалити"); remove.type = "button";
+      remove.addEventListener("click", () => { row.remove(); onChange(); });
+      head.append(question, remove);
+      const answer = el("textarea"); answer.rows = 3; answer.value = item.answer || "";
+      answer.placeholder = "Відповідь";
+      question.addEventListener("input", onChange);
+      answer.addEventListener("input", onChange);
+      row.append(head, answer);
+      items.append(row);
+    };
+    parsed.items.forEach(addItem);
+    const add = el("button", "Додати запитання"); add.type = "button";
+    add.style.marginTop = "10px";
+    add.addEventListener("click", () => { addItem({}); onChange(); });
+    box.append(el("div", "Заголовок секції", "muted"), title, items, add);
+    return {
+      node: box,
+      value: () => JSON.stringify({
+        ...parsed,
+        title: title.value,
+        items: [...items.children].map((row) => ({
+          question: row.querySelector("input").value,
+          answer: row.querySelector("textarea").value,
+        })),
+      }, null, 2) + "\n",
+    };
+  }
+
+  for (const req of data.requirements) {
+    const details = el("details");
+    details.id = req.id;
+    details.open = location.hash === "#" + req.id;
+    const summary = el("summary");
+    const [label, badgeClass] = STATE[req.state];
+    summary.append(
+      el("span", label, "badge " + badgeClass),
+      el("b", req.id),
+      el("span", req.title || ""),
+      el("span", "версія " + req.hash.slice(0, 12), "mono muted"),
+    );
+    if (req.approval) {
+      summary.append(el("span",
+        "підпис: " + req.approval.approved_by + ", " + time(req.approval.approved_at) +
+        ", версія " + String(req.approval.req_hash).slice(0, 12), "muted"));
+    }
+    const body = el("div", null, "body");
+    if (!data.live) {
+      body.append(el("h3", "Картка"), el("pre", req.files["requirement.md"] || ""));
+      body.append(el("h3", "Зміст"), el("pre", req.files["content.json"] || ""));
+    } else {
+      const status = el("span", "", "muted");
+      const save = el("button", "Зберегти"); save.type = "button"; save.disabled = true;
+      const approve = el("button", "Погодити цю версію", "primary"); approve.type = "button";
+      approve.disabled = req.state === "approved";
+      const markDirty = () => {
+        save.disabled = false; approve.disabled = true;
+        status.className = "muted";
+        status.textContent = "є незбережені зміни; збережіть перед погодженням";
+      };
+      const content = contentEditor(req.files["content.json"] || "", markDirty);
+      const card = el("textarea"); card.rows = 20; card.value = req.files["requirement.md"] || "";
+      const trace = el("textarea", null, "code"); trace.rows = 14;
+      trace.value = req.files["requirement.json"] || "";
+      card.addEventListener("input", markDirty);
+      trace.addEventListener("input", markDirty);
+      const by = el("input"); by.value = data.live.defaultBy || ""; by.placeholder = "Хто погоджує";
+      save.addEventListener("click", () => api(req.id, "save", {
+        by: by.value,
+        files: {
+          "content.json": content.value(),
+          "requirement.md": card.value,
+          "requirement.json": trace.value,
+        },
+      }, status));
+      approve.addEventListener("click", () => api(req.id, "approve", { by: by.value }, status));
+      const actions = el("div", null, "actions");
+      actions.append(by, save, approve, status);
+      body.append(
+        el("h3", "Зміст · content.json"), content.node,
+        el("h3", "Картка · requirement.md"), card,
+        el("h3", "Трасування критеріїв до перевірок · requirement.json"), trace,
+        actions,
+        el("div", "Будь-яке збереження змінює версію вимоги, і попередній підпис перестає діяти.", "muted"),
+      );
+    }
+    details.append(summary, body);
+    reqNode.append(details);
+  }
+
+  // ---- Рішення людини ----
   const decisionsNode = document.getElementById("decisions");
   if (!decisions.length) decisionsNode.append(el("p", "Рішень ще немає.", "muted"));
   else {
@@ -138,12 +298,13 @@
     decisionsNode.append(table);
   }
 
+  // ---- Запуски ----
   const columns = ["#", "Час", "Роль", "Етап", "Подія", "Статус", "Код", "мс", "$", "SHA", "Вимога", "Примітка", "Хеш"];
   const runsNode = document.getElementById("runs");
   if (!list.length) runsNode.append(el("p", "Запусків ще немає.", "muted"));
   list.forEach((run, index) => {
     const details = el("details");
-    details.open = index === 0;
+    details.open = index === 0 && !location.hash;
     const summary = el("summary");
     const badgeClass = FINAL.includes(run.status) ? run.status : "other";
     summary.append(
