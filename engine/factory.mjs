@@ -26,6 +26,8 @@ const GATES = {
   public: "gates/public.mjs",
   holdout: "gates/holdout.mjs",
   boundary: "gates/boundary.mjs",
+  classify: "gates/classify.mjs",
+  rollback: "gates/rollback.mjs",
 };
 // Кроки, де працює модель. Усе інше в конвеєрі є детермінованим gate.
 const FINAL = new Set(["ACCEPTED", "REJECTED", "NOT_EARNED", "ERROR"]);
@@ -404,6 +406,38 @@ function execute(project, store, runId, task, candidateRef = null) {
     return { kind: pass ? "pass" : "fail", report };
   }
 
+  // Режим автономії після вердикту ACCEPTED. light: дозвіл дає людина
+  // командою promote. dim: для класу патча з малим ризиком дозвіл на цей
+  // SHA записує сам контролер, якщо репетиція відкату пройшла. Злиття в
+  // обох режимах лишається за людиною.
+  function autonomy(attempt) {
+    if (process.exitCode !== 0) return;
+    let classified = null;
+    let rollback = null;
+    try {
+      classified = readJson(join(runDir, `classify-${attempt}.json`));
+      rollback = readJson(join(runDir, `rollback-${attempt}.json`));
+    } catch {}
+    const mode = classified?.mode ?? "light";
+    if (mode === "dim" && rollback?.verdict === "PASS") {
+      store.append({
+        task,
+        role: "controller",
+        actor: "контролер (режим dim)",
+        stage: "promotion",
+        event: "change.approved",
+        sha: state.sha,
+        req_hash: state.reqHash,
+        rules_hash: rules,
+        note: `запуск ${runId}; клас патча "${classified.patch_class}", відкат відрепетирувано; дозвіл без людини`,
+      });
+      buildDashboard(ROOT, project, store);
+      console.log(`режим dim: дозвіл на ${state.sha.slice(0, 10)} записав контролер`);
+    } else {
+      console.log(`режим light: дозвіл дає людина: node engine/factory.mjs promote ${project.name} --run ${runId} --by <імʼя>`);
+    }
+  }
+
   // Спільна реакція на результат кроку. Повертає true, якщо запуск завершено.
   function stops(step, outcome) {
     if (outcome.kind === "missing") {
@@ -456,7 +490,10 @@ function execute(project, store, runId, task, candidateRef = null) {
         break;
       }
     }
-    if (!failedAt) return end("ACCEPTED");
+    if (!failedAt) {
+      end("ACCEPTED");
+      return autonomy(attempt);
+    }
   }
   end("REJECTED", {
     stage: failedAt,

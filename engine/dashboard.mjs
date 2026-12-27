@@ -389,7 +389,7 @@ const TEMPLATE = `<!doctype html>
     box.append(seal);
     const table = el("table");
     const head = el("tr");
-    ["Gate", "Вердикт", "Пройдено", "Набір перевірок", "Що не пройдено", "Звіт"].forEach((name) => head.append(el("th", name)));
+    ["Gate", "Вердикт", "Пройдено", "Набір перевірок", "Подробиці", "Звіт"].forEach((name) => head.append(el("th", name)));
     table.append(head);
     for (const gate of ev.gates) {
       const row = el("tr");
@@ -404,7 +404,7 @@ const TEMPLATE = `<!doctype html>
         verdictCell,
         el("td", gate.total === undefined ? "" : gate.passed + " / " + gate.total),
         el("td", gate.checks_hash ? gate.checks_hash.slice(0, 10) : "", "mono"),
-        el("td", details.join("\\n") || (gate.verdict === "PASS" ? "" : gate.reason || ""), "note"),
+        el("td", details.join("\\n") || (gate.verdict === "PASS" ? gate.info || "" : gate.reason || ""), "note"),
         reportCell,
       );
       table.append(row);

@@ -2,6 +2,7 @@
   "maxAttempts": 2,
   "maxCostUsd": 4,
   "maxMinutes": 30,
+  "checkRepeats": 2,
   "perCall": {
     "implement": { "maxCostUsd": 1.5, "timeoutMinutes": 10 },
     "review": { "maxCostUsd": 1, "timeoutMinutes": 8 }

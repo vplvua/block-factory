@@ -34,7 +34,7 @@ const TYPES = {
   ".webmanifest": "application/manifest+json",
 };
 
-function prepareBuild(worktree, sha, target) {
+export function prepareBuild(worktree, sha, target) {
   const dir = join(tmpdir(), "block-factory", "build", sha);
   const marker = join(dir, ".factory-build.json");
   if (existsSync(marker)) return { dir, ...JSON.parse(readFileSync(marker, "utf8")) };
@@ -168,15 +168,27 @@ export async function runChecks(kind) {
   };
 
   const results = [];
+  const flaky = [];
+  let repeats = 1;
+  try {
+    repeats = JSON.parse(readFileSync(join(env.FACTORY_CONTROL, "limits.json"), "utf8")).checkRepeats ?? 1;
+  } catch {}
   for (const file of readdirSync(checksDir).filter((name) => name.endsWith(".mjs")).sort()) {
     const id = `${kind}/${file.replace(/\.mjs$/, "")}`;
     const module = await import(pathToFileURL(join(checksDir, file)).href);
+    // Кожна перевірка виконується кілька разів. Якщо результати
+    // розходяться, перевірка нестабільна: це не вердикт про кандидата.
     let outcome;
-    try {
-      outcome = await module.default(ctx);
-    } catch (error) {
-      outcome = { pass: false, message: `перевірка не змогла відпрацювати: ${error.message}`.slice(0, 300) };
+    const seen = [];
+    for (let round = 0; round < repeats; round += 1) {
+      try {
+        outcome = await module.default(ctx);
+      } catch (error) {
+        outcome = { pass: false, message: `перевірка не змогла відпрацювати: ${error.message}`.slice(0, 300) };
+      }
+      seen.push(Boolean(outcome.pass));
     }
+    if (new Set(seen).size > 1) flaky.push({ id, results: seen });
     const entry = { id, pass: Boolean(outcome.pass) };
     // Для holdout у звіт і до виконавця йде лише клас помилки, без подробиць.
     if (!entry.pass) {
@@ -189,6 +201,16 @@ export async function runChecks(kind) {
   await browser?.close();
   server?.close();
 
+  if (flaky.length) {
+    finish(2, {
+      base,
+      checks_hash: checksHash(checksDir),
+      verdict: "ERROR",
+      repeats,
+      flaky,
+      reason: `нестабільні перевірки (${repeats} прогони дали різний результат): ${flaky.map((entry) => entry.id).join(", ")}`.slice(0, 280),
+    });
+  }
   const failed = results.filter((entry) => !entry.pass);
   const feedback = secret
     ? `закриті перевірки не пройдено; класи помилок: ${[...new Set(failed.map((entry) => entry.class))].join(", ")}`
@@ -196,6 +218,8 @@ export async function runChecks(kind) {
   finish(failed.length ? 1 : 0, {
     base,
     checks_hash: checksHash(checksDir),
+    repeats,
+    flaky: [],
     verdict: failed.length ? "FAIL" : "PASS",
     passed: results.length - failed.length,
     total: results.length,

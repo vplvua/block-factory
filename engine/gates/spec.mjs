@@ -65,6 +65,10 @@ for (const id of inMeta) {
 // Клас ризику відомий.
 const riskClasses = readJson(join(controlDir, "risk-classes.json"), "risk-classes.json") ?? {};
 if (meta && !riskClasses[meta.risk]) fail("risk", `невідомий клас ризику "${meta.risk}"`);
+// Клас "manual" фабрика не веде взагалі: такі зміни робить людина.
+if (meta && riskClasses[meta.risk]?.mode === "manual") {
+  fail("risk", `клас ризику "${meta.risk}" фабрика не приймає: лише вручну`);
+}
 
 // У змісті не лишилось незавершених місць.
 const unfinished = (content?.items ?? []).filter((item) => /TODO/.test(item.question + item.answer));

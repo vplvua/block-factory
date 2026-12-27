@@ -63,6 +63,14 @@ export function readEvidence(runDir, expectedHash) {
         total: report.total,
         checks_hash: report.checks_hash,
         reason: report.reason ?? null,
+        info:
+          report.gate === "classify" && report.patch_class
+            ? `клас патча "${report.patch_class}" (заявлено "${report.declared_class}"), режим ${report.mode}`
+            : report.gate === "rollback" && report.rollback_command
+              ? `відкат: ${report.rollback_command}`
+              : report.repeats > 1
+                ? `кожну перевірку виконано ${report.repeats} рази, розбіжностей немає`
+                : null,
         checks: report.checks ?? [],
         violations: report.violations ?? [],
         failures: report.failures ?? [],
