@@ -1,0 +1,8 @@
+{
+  "maxAttempts": 2,
+  "maxCostUsd": 4,
+  "maxMinutes": 30,
+  "perCall": {
+    "implement": { "maxCostUsd": 1.5, "timeoutMinutes": 10 }
+  }
+}

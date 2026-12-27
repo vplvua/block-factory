@@ -21,6 +21,8 @@ const ALLOWED = new Set([
   "note",
   "req_hash",
   "actor",
+  "op",
+  "attempt",
 ]);
 const REQUIRED = ["role", "stage", "event"];
 const NOTE_LIMIT = 300;

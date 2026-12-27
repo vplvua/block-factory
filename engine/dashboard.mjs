@@ -67,7 +67,7 @@ const TEMPLATE = `<!doctype html>
   summary { cursor: pointer; padding: 10px 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .badge { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; }
   .ACCEPTED { color: var(--ok); } .REJECTED { color: var(--bad); }
-  .NOT_EARNED, .ERROR { color: var(--warn); } .other { color: var(--info); }
+  .NOT_EARNED, .ERROR, .AWAITING_HUMAN { color: var(--warn); } .other { color: var(--info); }
   .scroll { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; margin-bottom: 12px; }
   th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -123,7 +123,8 @@ const TEMPLATE = `<!doctype html>
   };
   const time = (iso) => new Date(iso).toLocaleString("uk-UA");
   const money = (value) => "$" + value.toFixed(4);
-  const FINAL = ["ACCEPTED", "REJECTED", "NOT_EARNED", "ERROR"];
+  const FINAL = ["ACCEPTED", "REJECTED", "NOT_EARNED", "ERROR", "AWAITING_HUMAN"];
+  const isCall = (event) => event.event === "call.finished" || event.event === "call.failed";
 
   document.getElementById("project").textContent = data.project;
   document.getElementById("built").textContent = time(data.builtAt);
@@ -162,6 +163,8 @@ const TEMPLATE = `<!doctype html>
     ["Відхилено", count("REJECTED")],
     ["Не заслужено", count("NOT_EARNED")],
     ["Збої середовища", count("ERROR")],
+    ["Чекають людину", count("AWAITING_HUMAN")],
+    ["Платних викликів", data.events.filter(isCall).length],
     ["Витрати разом", money(total)],
     ["Ціна прийнятої зміни", accepted ? money(total / accepted) : "не визначено"],
   ];
@@ -328,7 +331,7 @@ const TEMPLATE = `<!doctype html>
   }
 
   // ---- Запуски ----
-  const columns = ["#", "Час", "Роль", "Етап", "Подія", "Статус", "Код", "мс", "$", "SHA", "Вимога", "Примітка", "Хеш"];
+  const columns = ["#", "Час", "Роль", "Етап", "Спроба", "Подія", "Статус", "Код", "мс", "$", "Модель", "SHA", "Вимога", "Примітка", "Хеш"];
   const runsNode = document.getElementById("runs");
   if (!list.length) runsNode.append(el("p", "Запусків ще немає.", "muted"));
   list.forEach((run, index) => {
@@ -350,9 +353,9 @@ const TEMPLATE = `<!doctype html>
     for (const event of run.events) {
       const row = el("tr");
       [
-        event.seq, time(event.ts), event.role, event.stage, event.event, event.status,
+        event.seq, time(event.ts), event.role, event.stage, event.attempt, event.event, event.status,
         event.exit_code, event.duration_ms,
-        event.cost_usd === undefined ? "" : money(event.cost_usd),
+        event.cost_usd === undefined ? "" : money(event.cost_usd), event.model,
       ].forEach((value) => row.append(el("td", value === undefined ? "" : String(value))));
       row.append(
         el("td", event.sha ? event.sha.slice(0, 10) : "", "mono"),

@@ -1,7 +1,9 @@
 // Локальний сервер панелі: живий перегляд журналу плюс редагування й
-// погодження вимог. Слухає лише 127.0.0.1. Запис можливий тільки з
-// одноразовим токеном, який сервер вкладає у сторінку при старті:
-// сторонній сайт або процес без токена нічого змінити не може.
+// погодження вимог. Слухає лише 127.0.0.1. Право запису отримує лише
+// той, хто відкрив одноразове посилання з термінала оператора: воно
+// обмінюється на сесійну cookie. Без cookie сторінка віддається лише для
+// читання і без токена, тому інший локальний процес (зокрема агент)
+// не може погодити вимогу сам собі.
 import { createServer } from "node:http";
 import { spawnSync } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -31,7 +33,22 @@ function readBody(request) {
 }
 
 export function serve(root, project, store, port) {
-  const token = randomBytes(16).toString("hex");
+  const token = randomBytes(32).toString("hex");
+  const bootstrap = randomBytes(32).toString("hex");
+  const session = randomBytes(32).toString("hex");
+  let bootstrapUsed = false;
+  const same = (given, expected) => {
+    const a = Buffer.from(String(given ?? ""));
+    const b = Buffer.from(expected);
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
+  const hasSession = (request) => {
+    const cookie = (request.headers.cookie ?? "")
+      .split(";")
+      .map((part) => part.trim().split("="))
+      .find(([name]) => name === "factory_session");
+    return same(cookie?.[1], session);
+  };
   const defaultBy = spawnSync("git", ["-C", root, "config", "user.name"], { encoding: "utf8" })
     .stdout.trim();
 
@@ -44,17 +61,30 @@ export function serve(root, project, store, port) {
     try {
       const host = (request.headers.host ?? "").split(":")[0];
       if (host !== "127.0.0.1" && host !== "localhost") return send(response, 403, { error: "заборонено" });
-      const { pathname } = new URL(request.url, "http://localhost");
+      const { pathname, searchParams } = new URL(request.url, "http://localhost");
+
+      if (request.method === "GET" && pathname === "/login") {
+        if (bootstrapUsed || !same(searchParams.get("k"), bootstrap)) {
+          return send(response, 403, { error: "посилання недійсне або вже використане; перезапустіть serve" });
+        }
+        bootstrapUsed = true;
+        response.writeHead(302, {
+          "set-cookie": `factory_session=${session}; HttpOnly; SameSite=Strict; Path=/`,
+          location: "/",
+        });
+        return response.end();
+      }
 
       if (request.method === "GET" && pathname === "/") {
-        return send(response, 200, renderDashboard(project, store, { token, defaultBy }), "text/html; charset=utf-8");
+        const live = hasSession(request) ? { token, defaultBy } : null;
+        return send(response, 200, renderDashboard(project, store, live), "text/html; charset=utf-8");
       }
 
       const match = pathname.match(/^\/api\/requirements\/([A-Za-z0-9-]+)\/(save|approve)$/);
       if (request.method !== "POST" || !match) return send(response, 404, { error: "не знайдено" });
-      const given = Buffer.from(String(request.headers["x-factory-token"] ?? ""));
-      const valid = given.length === token.length && timingSafeEqual(given, Buffer.from(token));
-      if (!valid) return send(response, 403, { error: "невірний токен" });
+      if (!hasSession(request) || !same(request.headers["x-factory-token"], token)) {
+        return send(response, 403, { error: "немає права запису" });
+      }
 
       const [, task, action] = match;
       const body = await readBody(request);
@@ -73,7 +103,9 @@ export function serve(root, project, store, port) {
   });
 
   server.listen(port, "127.0.0.1", () => {
-    console.log(`панель: http://127.0.0.1:${port}/`);
+    console.log(`панель з правом запису (посилання одноразове):`);
+    console.log(`  http://127.0.0.1:${port}/login?k=${bootstrap}`);
+    console.log(`лише перегляд: http://127.0.0.1:${port}/`);
     console.log("зупинити: Ctrl+C");
   });
   return server;

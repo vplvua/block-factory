@@ -1,3 +1,4 @@
 {
-  "gates": ["preflight", "spec", "public", "review", "holdout"]
+  "pre": ["preflight", "spec"],
+  "attempt": ["implement", "public", "review", "holdout"]
 }
