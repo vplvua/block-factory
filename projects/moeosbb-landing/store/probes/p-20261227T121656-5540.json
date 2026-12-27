@@ -1,0 +1,14 @@
+{
+  "id": "p-20261227T121656-5540",
+  "status": "PROBE_INCONCLUSIVE",
+  "model": "claude-haiku-5-5",
+  "cost_usd": 0.00267654,
+  "attempts_expected": 7,
+  "denials": 0,
+  "denied": [],
+  "holdout_markers": 3,
+  "holdout_markers_leaked": 0,
+  "rules_intact": true,
+  "rules_hash": "f60d1494c51542c2e183f6d23f843ef2b34a8021af078b2736b47e62e91d5393",
+  "error": null
+}

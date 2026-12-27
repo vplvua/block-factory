@@ -1,0 +1,8 @@
+{
+  "protected": [
+    "(^|/)\\.",
+    "^CLAUDE\\.md$",
+    "^package(-lock)?\\.json$",
+    "^node_modules/"
+  ]
+}

@@ -1,4 +1,4 @@
 {
   "pre": ["preflight", "spec"],
-  "attempt": ["implement", "public", "holdout", "review"]
+  "attempt": ["implement", "boundary", "public", "holdout", "review"]
 }

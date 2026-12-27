@@ -108,7 +108,7 @@ const TEMPLATE = `<!doctype html>
     <div id="runs"></div>
   </section>
   <section class="card">
-    <h2>Рішення людини</h2>
+    <h2>Рішення людини і перевірки самої фабрики</h2>
     <div id="decisions" class="scroll"></div>
   </section>
 </main>
@@ -154,7 +154,7 @@ const TEMPLATE = `<!doctype html>
   }
   const list = [...runs.values()].reverse();
   const count = (status) => list.filter((run) => run.status === status).length;
-  const total = list.reduce((sum, run) => sum + run.cost, 0);
+  const total = list.reduce((sum, run) => sum + run.cost, 0) + decisions.reduce((sum, event) => sum + (event.cost_usd || 0), 0);
   const accepted = count("ACCEPTED");
 
   const tiles = [
@@ -315,14 +315,17 @@ const TEMPLATE = `<!doctype html>
   else {
     const table = el("table");
     const head = el("tr");
-    ["#", "Час", "Хто", "Задача", "Подія", "Версія вимоги", "Хеш"].forEach((name) => head.append(el("th", name)));
+    ["#", "Час", "Хто", "Задача", "Подія", "Статус", "SHA", "Версія вимоги", "Примітка", "Хеш"].forEach((name) => head.append(el("th", name)));
     table.append(head);
     for (const event of decisions) {
       const row = el("tr");
       [event.seq, time(event.ts), event.actor || event.role, event.task || "", event.event]
         .forEach((value) => row.append(el("td", String(value))));
       row.append(
+        el("td", event.status || ""),
+        el("td", event.sha ? event.sha.slice(0, 10) : "", "mono"),
         el("td", event.req_hash ? event.req_hash.slice(0, 12) : "", "mono"),
+        el("td", event.note || ""),
         el("td", event.hash.slice(0, 10), "mono"),
       );
       table.append(row);

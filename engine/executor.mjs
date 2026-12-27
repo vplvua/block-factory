@@ -65,6 +65,10 @@ export function callAgent({ cwd, prompt, model, maxCostUsd, timeoutMs, tools, tr
     filesRead: [...filesRead].sort(),
     filesWritten: [...filesWritten].sort(),
     denials: (final?.permission_denials ?? []).length,
+    denied: (final?.permission_denials ?? []).map((denial) => ({
+      tool: denial.tool_name,
+      path: denial.tool_input?.file_path ?? denial.tool_input?.path ?? null,
+    })),
     error: ok
       ? null
       : timedOut
