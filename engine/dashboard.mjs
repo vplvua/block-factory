@@ -2,10 +2,11 @@
 // будь-яке число можна звірити із сирим журналом. Вимоги показуються з
 // control/ як є. У статичному файлі панель лише для читання; редагування
 // й погодження доступні, коли її віддає локальний сервер (команда serve).
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listRequirements } from "./requirement.mjs";
 import { readEvidence } from "./evidence.mjs";
+import { loadOwners } from "./owners.mjs";
 
 // evidenceBase: звідки браузер бере звіти й знімки. Статична панель
 // посилається на файли поруч у репозиторії, сервер віддає їх сам.
@@ -17,7 +18,18 @@ export function renderDashboard(project, store, live = null, evidenceBase = `../
       evidence[event.run_id] = readEvidence(join(project.storeDir, "runs", event.run_id), event.evidence);
     }
   }
+  let owners = null;
+  try {
+    const registry = loadOwners(project.controlDir);
+    owners = { files: registry.files, orphans: registry.orphans, overdue: registry.overdue };
+  } catch {}
+  let queueMax = null;
+  try {
+    queueMax = JSON.parse(readFileSync(join(project.controlDir, "limits.json"), "utf8")).reviewQueueMax ?? null;
+  } catch {}
   const data = {
+    owners,
+    queueMax,
     evidence,
     evidenceBase,
     project: project.name,
@@ -121,12 +133,20 @@ const TEMPLATE = `<!doctype html>
     <div id="requirements"></div>
   </section>
   <section class="card">
+    <h2>Черга на рішення людини</h2>
+    <div id="queue" class="scroll"></div>
+  </section>
+  <section class="card">
     <h2>Запуски</h2>
     <div id="runs"></div>
   </section>
   <section class="card">
     <h2>Рішення людини і перевірки самої фабрики</h2>
     <div id="decisions" class="scroll"></div>
+  </section>
+  <section class="card">
+    <h2>Правила і власники</h2>
+    <div id="owners" class="scroll"></div>
   </section>
 </main>
 <script id="data" type="application/json">__DATA__</script>
@@ -179,6 +199,11 @@ const TEMPLATE = `<!doctype html>
     data.events.filter((event) => event.event === "run.finished" && event.status === "ACCEPTED").map((event) => event.sha),
   );
 
+  const queue = new Map();
+  for (const event of data.events) {
+    if (event.event === "run.finished" && event.status === "ACCEPTED" && !queue.has(event.sha)) queue.set(event.sha, event);
+    if (event.event === "change.approved" || event.event === "change.dismissed") queue.delete(event.sha);
+  }
   const tiles = [
     ["Запусків", list.length],
     ["Прийнято", accepted],
@@ -186,6 +211,7 @@ const TEMPLATE = `<!doctype html>
     ["Не заслужено", count("NOT_EARNED")],
     ["Збої середовища", count("ERROR")],
     ["Чекають людину", count("AWAITING_HUMAN")],
+    ["Черга на рішення", queue.size + (data.queueMax ? " / " + data.queueMax : "")],
     ["Платних викликів", data.events.filter(isCall).length],
     ["Витрати разом", money(total)],
     ["Прийнятих змін (різних SHA)", acceptedShas.size],
@@ -363,6 +389,47 @@ const TEMPLATE = `<!doctype html>
     decisionsNode.append(table);
   }
 
+  // ---- Черга на рішення людини ----
+  const queueNode = document.getElementById("queue");
+  const limitText = data.queueMax ? " з " + data.queueMax + " дозволених" : "";
+  queueNode.append(el("p", "У черзі " + queue.size + limitText + ". Коли черга повна, фабрика не починає нових платних викликів.", queue.size >= (data.queueMax || Infinity) ? "error" : "muted"));
+  if (queue.size) {
+    const table = el("table");
+    const head = el("tr");
+    ["Коміт", "Задача", "Запуск", "Чекає з", "Що зробити"].forEach((name) => head.append(el("th", name)));
+    table.append(head);
+    for (const event of queue.values()) {
+      const row = el("tr");
+      row.append(
+        el("td", event.sha.slice(0, 10), "mono"),
+        el("td", event.task || ""),
+        el("td", event.run_id, "mono"),
+        el("td", time(event.ts)),
+        el("td", "promote або dismiss --run " + event.run_id, "mono"),
+      );
+      table.append(row);
+    }
+    queueNode.append(table);
+  }
+
+  // ---- Правила і власники ----
+  const ownersNode = document.getElementById("owners");
+  if (!data.owners) ownersNode.append(el("p", "Реєстру власників (control/owners.json) немає.", "error"));
+  else {
+    if (data.owners.orphans.length) ownersNode.append(el("p", "Правила без власника: " + data.owners.orphans.join(", "), "error"));
+    if (data.owners.overdue.length) ownersNode.append(el("p", "Прострочено перегляд: " + data.owners.overdue.join(", "), "error"));
+    const table = el("table");
+    const head = el("tr");
+    ["Файл правил", "Власник", "Навіщо", "Переглянути до"].forEach((name) => head.append(el("th", name)));
+    table.append(head);
+    for (const file of data.owners.files) {
+      const row = el("tr");
+      row.append(el("td", file.path, "mono"), el("td", file.owner || "НЕМАЄ"), el("td", file.why || "", "note"), el("td", file.review_by || ""));
+      table.append(row);
+    }
+    ownersNode.append(table);
+  }
+
   // ---- Докази запуску ----
   function evidenceBlock(run) {
     const box = el("div", null, "evidence");
@@ -386,6 +453,7 @@ const TEMPLATE = `<!doctype html>
     } else {
       seal.append(el("span", "Докази не збігаються з журналом", "badge REJECTED"), el("span", " " + ev.problems.join("; ")));
     }
+    if (ev.handoff) seal.append(el("span", " · "), link(ev.handoff, "передача людині (handoff.md)"));
     box.append(seal);
     const table = el("table");
     const head = el("tr");

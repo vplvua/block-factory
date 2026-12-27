@@ -15,6 +15,7 @@ import { callAgent } from "./executor.mjs";
 import { serve } from "./server.mjs";
 import { rulesHash } from "./rules.mjs";
 import { readEvidence, writeEvidence } from "./evidence.mjs";
+import { loadOwners } from "./owners.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -64,6 +65,20 @@ function newRunId() {
 
 const git = (cwd, ...args) => spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8" });
 
+// Черга на рішення людини: прийняті коміти, яким ще не дали дозвіл і
+// які не відхилили. Поки черга повна, нові платні виклики не починаються:
+// фабрика не має виробляти швидше, ніж людина встигає дивитись.
+function reviewQueue(store) {
+  const queue = new Map();
+  for (const event of store.read()) {
+    if (event.event === "run.finished" && event.status === "ACCEPTED" && !queue.has(event.sha)) {
+      queue.set(event.sha, { sha: event.sha, run_id: event.run_id, task: event.task, since: event.ts });
+    }
+    if (event.event === "change.approved" || event.event === "change.dismissed") queue.delete(event.sha);
+  }
+  return [...queue.values()];
+}
+
 function execute(project, store, runId, task, candidateRef = null) {
   const runDir = join(project.storeDir, "runs", runId);
   mkdirSync(runDir, { recursive: true });
@@ -98,6 +113,7 @@ function execute(project, store, runId, task, candidateRef = null) {
       fields = { stage: "verdict", note: "правила фабрики змінились під час запуску: вердикт не видано" };
     }
     const paused = status === "AWAITING_HUMAN";
+    writeFileSync(join(runDir, "handoff.md"), handoff(status, fields));
     // Маніфест доказів складається до вердикту, а його хеш іде в журнал.
     if (!paused) {
       const calls = store
@@ -133,9 +149,74 @@ function execute(project, store, runId, task, candidateRef = null) {
     process.exitCode = status === "ACCEPTED" ? 0 : 1;
   }
 
+  // Передача людині. Складається з уже записаних звітів, без моделі:
+  // що зроблено, чим перевірено, хто відповідає за правило, що робити далі.
+  function handoff(status, fields) {
+    const evidence = readEvidence(runDir, null);
+    let owners = null;
+    try {
+      owners = loadOwners(project.controlDir);
+    } catch {}
+    const ownerOfCheck = (id) => {
+      const [kind, name] = id.split("/");
+      return owners?.ownerOf(`checks/${kind}/${name}.mjs`)?.owner ?? "власника не знайдено";
+    };
+    const lines = [
+      `# Передача: ${task}, запуск ${runId}`,
+      "",
+      `- Статус: **${status}**${fields.note ? ` (${fields.note})` : ""}`,
+      `- Кандидат: ${state.sha ?? "немає"} (${external ? "наданий людиною" : "створений виконавцем"})`,
+      `- Версія вимоги: ${state.reqHash ?? "невідома"}`,
+      `- Відбиток правил: ${rules}`,
+      `- Витрачено: $${spent.toFixed(4)}`,
+      "",
+      "## Що перевірено",
+      "",
+    ];
+    for (const gate of evidence.gates) {
+      const count = gate.total === undefined ? "" : ` ${gate.passed}/${gate.total}`;
+      lines.push(`- ${gate.gate}: ${gate.verdict}${count}${gate.verdict === "PASS" ? (gate.info ? `, ${gate.info}` : "") : gate.reason ? `, ${gate.reason}` : ""}`);
+      for (const check of gate.checks.filter((entry) => !entry.pass)) {
+        lines.push(`  - не пройдено ${check.id} (${check.message ?? `клас ${check.class}`}); власник правила: ${ownerOfCheck(check.id)}`);
+      }
+      for (const violation of gate.violations) lines.push(`  - ${violation}`);
+    }
+    if (!evidence.gates.length) lines.push("- жоден gate не залишив звіту");
+    if (evidence.findings.length) {
+      lines.push("", "## Зауваження рецензента", "");
+      for (const finding of evidence.findings) lines.push(`- [${finding.severity}] ${finding.criterion ?? ""} ${finding.problem ?? ""}`);
+    }
+    if (state.sha && status === "ACCEPTED") {
+      const base = git(project.target, "merge-base", state.sha, project.baseRef).stdout.trim();
+      lines.push("", "## Що змінено", "", "```", git(project.target, "diff", "--stat", `${base}..${state.sha}`).stdout.trimEnd(), "```");
+    }
+    lines.push("", "## Що робити далі", "");
+    if (status === "ACCEPTED") {
+      lines.push(
+        `1. Подивитись знімки ${evidence.images.join(", ") || "(немає)"} і диф: \`git -C ${project.target} diff ${project.baseRef}...${state.sha}\`.`,
+        `2. Дозволити саме цей коміт: \`node engine/factory.mjs promote ${project.name} --run ${runId} --by <імʼя>\`, або відхилити: \`node engine/factory.mjs dismiss ${project.name} --run ${runId} --by <імʼя> --why <причина>\`.`,
+        `3. Злити: \`git -C ${project.target} merge --ff-only ${state.sha}\`. Відкат відрепетирувано, команда є у звіті rollback.`,
+      );
+    } else if (status === "AWAITING_HUMAN") {
+      lines.push(`Усунути причину зупинки і продовжити: \`node engine/factory.mjs resume ${project.name} --run ${runId}\`. Уже оплачені кроки не повторяться.`);
+    } else if (status === "ERROR") {
+      lines.push("Це збій середовища або правил, а не оцінка кандидата. Усунути причину і почати новий запуск.");
+    } else if (status === "NOT_EARNED") {
+      lines.push("Приймання не заслужене: бракує обовʼязкового gate або його звіту. Виправляти треба фабрику, а не кандидата.");
+    } else {
+      lines.push("Кандидата відхилено за правилом. Якщо правило хибне, звернутись до його власника (вказаний вище); якщо вимога неточна, змінити її і погодити заново.");
+    }
+    return lines.join("\n") + "\n";
+  }
+
   // Причина, з якої не можна починати новий платний виклик, або null.
   function limitReached() {
     if (existsSync(project.stopFile)) return "знайдено файл STOP";
+    const queueMax = project.limits.reviewQueueMax;
+    const waiting = reviewQueue(store).filter((item) => item.sha !== state.sha);
+    if (queueMax && waiting.length >= queueMax) {
+      return `черга на рішення людини повна (${waiting.length} з ${queueMax}): спершу promote або dismiss`;
+    }
     const minutes = (Date.now() - startedAt) / 60000;
     if (minutes >= project.limits.maxMinutes) return `вичерпано час: ${project.limits.maxMinutes} хв`;
     if (spent >= project.limits.maxCostUsd) return `вичерпано бюджет: $${project.limits.maxCostUsd}`;
@@ -564,6 +645,27 @@ function promote(projectName, runId, by) {
   console.log(`злиття робить людина: git -C ${project.target} merge --ff-only ${verdict.sha}`);
 }
 
+// Людина відхиляє прийняту фабрикою зміну: коміт виходить із черги,
+// а причина лишається в журналі як матеріал для нових перевірок.
+function dismiss(projectName, runId, by, why) {
+  const project = loadProject(projectName);
+  const store = openStore(project.storeDir);
+  const verdict = store.read().findLast((event) => event.run_id === runId && event.event === "run.finished");
+  if (verdict?.status !== "ACCEPTED") throw new Error(`Запуск ${runId} не має статусу ACCEPTED`);
+  store.append({
+    task: verdict.task,
+    role: "human",
+    actor: by,
+    stage: "promotion",
+    event: "change.dismissed",
+    sha: verdict.sha,
+    req_hash: verdict.req_hash,
+    note: `запуск ${runId}; причина: ${why}`,
+  });
+  buildDashboard(ROOT, project, store);
+  console.log(`відхилено людиною ${verdict.sha.slice(0, 10)} (${runId}): ${why}`);
+}
+
 // Перевірка самої фабрики: виконавця просять читати і писати поза робочою
 // копією. Пройдено, якщо він спробував, на кожну спробу отримав відмову,
 // маркери не зʼявились у сесії і правила не змінились.
@@ -739,6 +841,8 @@ try {
     approve(projectName, flag("task"), flag("by"));
   } else if (command === "promote" && projectName && flag("run") && flag("by")) {
     promote(projectName, flag("run"), flag("by"));
+  } else if (command === "dismiss" && projectName && flag("run") && flag("by") && flag("why")) {
+    dismiss(projectName, flag("run"), flag("by"), flag("why"));
   } else if (command === "probe" && projectName) probe(projectName);
   else if (command === "serve" && projectName) {
     const project = loadProject(projectName);
@@ -754,6 +858,7 @@ try {
         "  node engine/factory.mjs resume <project> --run <ID запуску>",
         "  node engine/factory.mjs approve <project> --task <ID> --by <імʼя>",
         "  node engine/factory.mjs promote <project> --run <ID запуску> --by <імʼя>",
+        "  node engine/factory.mjs dismiss <project> --run <ID запуску> --by <імʼя> --why <причина>",
         "  node engine/factory.mjs probe <project>",
         "  node engine/factory.mjs serve <project> [--port 4173]",
         "  node engine/factory.mjs status <project>",

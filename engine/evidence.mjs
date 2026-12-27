@@ -47,6 +47,7 @@ export function readEvidence(runDir, expectedHash) {
   }
   for (const name of names) {
     if (name.endsWith(".png")) out.images.push(name);
+    if (name === "handoff.md") out.handoff = name;
     if (!name.endsWith(".json")) continue;
     let report;
     try {

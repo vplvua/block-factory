@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { approvalPath, requirementDir, requirementHash } from "../requirement.mjs";
+import { loadOwners } from "../owners.mjs";
 
 const controlDir = process.env.FACTORY_CONTROL;
 const task = process.env.FACTORY_TASK;
@@ -61,6 +62,14 @@ for (const id of inMeta) {
   if (!checks.length) fail("check", `${id} не має жодної перевірки`);
   for (const ref of checks) if (!checkExists(ref)) fail("check", `${id}: перевірки ${ref} не існує`);
 }
+
+// Кожне правило фабрики має власника.
+let owners = null;
+try {
+  owners = loadOwners(controlDir);
+} catch {}
+if (!owners) fail("owners", "немає control/owners.json або він некоректний");
+for (const path of owners?.orphans ?? []) fail("owners", `правило без власника: ${path}`);
 
 // Клас ризику відомий.
 const riskClasses = readJson(join(controlDir, "risk-classes.json"), "risk-classes.json") ?? {};

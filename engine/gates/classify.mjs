@@ -37,12 +37,31 @@ const classOf = (status, path) =>
     rule.match.some((m) => new RegExp(m.path).test(path) && (!m.status || m.status.includes(status))),
   )?.[0] ?? top;
 
+// Клас із позначкою textOnly (тексти) не можна присвоїти лише за шляхом:
+// порівнюється вміст. Послідовність тегів з усіма атрибутами має бути
+// тією самою, а файл не може містити script чи style. За будь-якого
+// сумніву файл отримує наступний, вищий клас.
+const tagsOf = (text) => (text.match(/<[^>]*>/g) ?? []).join("\n");
+function onlyTextChanged(path) {
+  const before = git("show", `${base}:${path}`);
+  const after = git("show", `${sha}:${path}`);
+  if (before.status !== 0 || after.status !== 0) return false;
+  if (/<\s*(script|style)\b/i.test(before.stdout + after.stdout)) return false;
+  return tagsOf(before.stdout) === tagsOf(after.stdout);
+}
+function settle(status, path) {
+  const name = classOf(status, path);
+  if (!classes[name].textOnly || onlyTextChanged(path)) return name;
+  const higher = ordered.find(([, rule]) => rule.rank > classes[name].rank);
+  return higher ? higher[0] : top;
+}
+
 const files = git("diff", "--name-status", "--no-renames", `${base}..${sha}`)
   .stdout.split("\n")
   .filter(Boolean)
   .map((line) => {
     const [status, path] = line.split("\t");
-    return { path, status, class: classOf(status, path) };
+    return { path, status, class: settle(status, path) };
   });
 if (!files.length) finish(1, { verdict: "FAIL", base, reason: "патч порожній", feedback: "патч порожній" });
 

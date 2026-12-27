@@ -1,0 +1,12 @@
+{
+  "rules": [
+    { "pattern": "^(pipeline|limits|routing)\\.json$", "owner": "Vasyl Pashko", "why": "Порядок кроків, бюджет і моделі: визначають вартість і тривалість запуску", "review_by": "2027-03-31" },
+    { "pattern": "^(boundary|build-policy|risk-classes)\\.json$", "owner": "Vasyl Pashko", "why": "Межі довіри та режими автономії: помилка тут дає агентові зайві права", "review_by": "2027-03-31" },
+    { "pattern": "^owners\\.json$", "owner": "Vasyl Pashko", "why": "Сам реєстр власників", "review_by": "2027-03-31" },
+    { "pattern": "^(brief|review-brief)\\.md$", "owner": "Vasyl Pashko", "why": "Інструкції виконавцю й рецензенту: впливають на якість і ціну спроби", "review_by": "2027-03-31" },
+    { "pattern": "^checks/faq-lib\\.mjs$", "owner": "Vasyl Pashko", "why": "Спільні помічники перевірок блоку FAQ", "review_by": "2027-03-31" },
+    { "pattern": "^checks/public/", "owner": "Vasyl Pashko", "why": "Публічні перевірки: робочий зворотний звʼязок виконавця", "review_by": "2027-03-31" },
+    { "pattern": "^checks/holdout/", "owner": "Vasyl Pashko", "why": "Закриті перевірки: остання лінія перед прийманням, виконавець їх не бачить", "review_by": "2027-03-31" }
+  ],
+  "not_rules": ["^requirements/", "^approvals/"]
+}

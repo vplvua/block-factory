@@ -83,12 +83,12 @@ export function serve(root, project, store, port) {
       }
 
       // Звіти й знімки запусків: лише читання, лише json і png з теки runs.
-      const file = pathname.match(/^\/evidence\/(r-[A-Za-z0-9-]+)\/([A-Za-z0-9._-]+\.(json|png))$/);
+      const file = pathname.match(/^\/evidence\/(r-[A-Za-z0-9-]+)\/([A-Za-z0-9._-]+\.(json|png|md))$/);
       if (request.method === "GET" && file && !file[2].includes("..")) {
         const path = join(project.storeDir, "runs", file[1], file[2]);
         if (!existsSync(path)) return send(response, 404, { error: "не знайдено" });
         response.writeHead(200, {
-          "content-type": file[3] === "png" ? "image/png" : "application/json; charset=utf-8",
+          "content-type": file[3] === "png" ? "image/png" : file[3] === "md" ? "text/plain; charset=utf-8" : "application/json; charset=utf-8",
           "cache-control": "no-store",
         });
         return response.end(readFileSync(path));
